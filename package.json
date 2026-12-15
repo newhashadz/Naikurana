@@ -1,0 +1,42 @@
+{
+  "name": "naikurana-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed": "node scripts/seed.mjs",
+    "admin:create": "node scripts/create-admin.mjs",
+    "check:images": "node scripts/check-images.mjs",
+    "test:e2e": "playwright test",
+    "test:security": "node scripts/security-selftest.mjs",
+    "build:netlify": "node scripts/migrate.mjs --optional && astro build",
+    "build:node": "NK_ADAPTER=node astro build",
+    "start": "node dist/server/entry.mjs",
+    "check": "astro check",
+    "test:all": "npm run test:security && npm run check:images && npm run test:e2e"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "@astrojs/netlify": "^8.2.15",
+    "@netlify/functions": "^7.0.0",
+    "astro": "^7.5.2",
+    "postgres": "^4.3.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/node": "^11.2.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}

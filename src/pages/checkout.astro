@@ -1,0 +1,49 @@
+---
+import Site from '../layouts/Site.astro';
+import Icon from '../components/Icon.astro';
+import { noStore } from '../lib/cache';
+import { prepare } from '../lib/site';
+import { INDIAN_STATES } from '../lib/shipping';
+import { waLink } from '../lib/util';
+noStore(Astro.response.headers);
+const s = await prepare(Astro);
+---
+<Site title="Checkout | Naikurana" robots="noindex, nofollow" hideBar>
+ <section class="blk"><div class="wrap">
+  <p class="steps-co"><span>Cart</span>›<b>Details and payment</b>›<span>Done</span></p>
+  <h1 style="font-size:clamp(32px,4vw,44px);margin-bottom:24px">Checkout</h1>
+  <form class="co" id="co" novalidate>
+   <div class="form card-box">
+    <h2 style="font-size:22px">Your details</h2>
+    <div class="row2"><div class="field"><label for="name">Full name</label><input id="name" name="name" autocomplete="name" required maxlength="80" /></div>
+     <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" inputmode="tel" autocomplete="tel" required maxlength="15" /><small>For delivery updates on WhatsApp.</small></div></div>
+    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="120" /><small>Your receipt and invoice go here.</small></div>
+    <h2 style="font-size:22px;margin-top:10px">Delivery address</h2>
+    <div class="field"><label for="line1">House name or number, street</label><input id="line1" name="line1" autocomplete="address-line1" required maxlength="160" /></div>
+    <div class="field"><label for="line2">Area, landmark (optional)</label><input id="line2" name="line2" autocomplete="address-line2" maxlength="160" /></div>
+    <div class="row2"><div class="field"><label for="city">City or town</label><input id="city" name="city" autocomplete="address-level2" required maxlength="80" /></div>
+     <div class="field"><label for="pincode">PIN code</label><input id="pincode" name="pincode" inputmode="numeric" autocomplete="postal-code" required maxlength="6" pattern="[0-9]{6}" /></div></div>
+    <div class="field"><label for="state">State</label><select id="state" name="state" autocomplete="address-level1" required><option value="">Choose your state</option>{INDIAN_STATES.map((x) => <option>{x}</option>)}</select></div>
+    <details><summary class="lbl" style="cursor:pointer">Add a GSTIN or a gift note (optional)</summary>
+     <div class="field" style="margin-top:12px"><label for="gstin">GSTIN for a business invoice</label><input id="gstin" name="gstin" maxlength="15" autocapitalize="characters" /></div>
+     <div class="field"><label for="gift">Gift note (we print it on a card)</label><textarea id="gift" name="gift_note" maxlength="300" style="min-height:80px"></textarea></div>
+    </details>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="consent" required /><span>{s.checkout.consent_text} <a class="lnk-u" href="/how-to-use" target="_blank">How to take it</a>.</span></label>
+    <label class="chk"><input type="checkbox" id="mkt" /><span>Send me tips and offers on WhatsApp (optional, stop anytime).</span></label>
+    <p class="foot">By paying you agree to our <a class="lnk-u" href="/policies/terms">terms</a>, <a class="lnk-u" href="/policies/refunds">refund policy</a> and <a class="lnk-u" href="/policies/privacy">privacy policy</a>.</p>
+   </div>
+   <aside class="sum" aria-live="polite">
+    <h2 style="font-size:22px;margin-bottom:14px">Your order</h2>
+    <ul id="ol" style="list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px;font-size:16px"></ul>
+    <div class="coupon"><label class="sr" for="coupon">Coupon code</label><input class="inp" id="coupon" name="coupon" placeholder="Coupon code" maxlength="30" /><button class="btn b-line" type="button" id="ap">Apply</button></div>
+    <p id="cm" class="foot" style="margin:6px 0 10px"></p>
+    <dl><dt>Subtotal</dt><dd id="st">–</dd><dt>Discount</dt><dd id="dc">–</dd><dt>Delivery</dt><dd id="sh">Enter state</dd><dt class="tot">Total</dt><dd class="tot" id="tt">–</dd></dl>
+    <p class="msg err" id="er" role="alert" hidden></p>
+    <button class="btn b-main" type="submit" id="pay" style="width:100%;margin-top:16px"><Icon name="lock" />Pay securely</button>
+    <p class="foot" style="text-align:center">UPI · Cards · Net banking · Wallets, by Razorpay</p>
+    <p class="foot" style="text-align:center"><a class="lnk-u" href={waLink(s.site.whatsapp, 'CHECKOUT')} target="_blank" rel="noopener" data-ev="wa_click">Prefer to order on WhatsApp?</a></p>
+   </aside>
+  </form>
+ </div></section>
+ <script is:inline src="/js/checkout.js" defer></script>
+</Site>

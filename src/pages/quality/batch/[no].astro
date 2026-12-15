@@ -1,0 +1,26 @@
+---
+import Site from '../../../layouts/Site.astro';
+import Icon from '../../../components/Icon.astro';
+import { safeRead } from '../../../lib/db';
+import { cachePublic } from '../../../lib/cache';
+import { fmtDate } from '../../../lib/util';
+const no = String(Astro.params.no || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
+const b = await safeRead(async (sql) => (await sql<any[]>`select b.*, m.path as report_path from batches b left join media m on m.id = b.report_media_id where batch_no = ${no}`)[0] || null, null);
+if (!b) return Astro.rewrite('/404');
+cachePublic(Astro.response.headers, ['batches']);
+const ok = b.qc_status === 'passed';
+---
+<Site title={`Batch ${b.batch_no} lab results | Naikurana`} description={`Lab results for Naikurana batch ${b.batch_no}: natural L-DOPA and protein content, made by JJ Herbals in Kannur.`} robots="noindex, follow">
+ <section class="phero plain"><div class="wrap grid"><div>
+  <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/quality">Quality</a></li><li><span aria-current="page">Batch {b.batch_no}</span></li></ol></nav>
+  <p class="eyebrow"><Icon name="flask" />Batch check</p><h1>Batch {b.batch_no}</h1>
+  <p class="lead">{ok ? 'This is a genuine Naikurana batch that passed our quality checks.' : b.qc_status === 'recalled' ? 'This batch has been recalled. Please contact us for a replacement.' : 'This batch is still being checked.'}</p></div></div></section>
+ <section class="blk"><div class="wrap narrow"><div class="tbl"><table><tbody>
+  <tr><th scope="row">Natural L-DOPA</th><td>{b.ldopa_pct != null ? `${b.ldopa_pct}%` : '–'}</td></tr>
+  <tr><th scope="row">Protein per 100 g</th><td>{b.protein_g != null ? `${b.protein_g} g` : '–'}</td></tr>
+  <tr><th scope="row">Made</th><td>{b.mfg_date ? fmtDate(b.mfg_date) : '–'}</td></tr>
+  <tr><th scope="row">Best before</th><td>{b.expiry ? fmtDate(b.expiry) : '–'}</td></tr>
+  <tr><th scope="row">Status</th><td><span class:list={['chip', ok ? 'ok' : 'warn']}>{b.qc_status}</span></td></tr>
+  <tr><th scope="row">Lab report</th><td>{b.report_url || b.report_path ? <a class="lnk-u" href={b.report_url || b.report_path} target="_blank" rel="noopener">View report</a> : 'Available on request'}</td></tr>
+ </tbody></table></div></div></section>
+</Site>

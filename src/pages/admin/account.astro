@@ -1,0 +1,64 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import QRCode from 'qrcode';
+import { requireDb } from '../../lib/db';
+import { guard, postForm, f, done, actor, ip } from '../../lib/admin';
+import { verifyPassword, hashPassword, passwordProblem, markMfaOk, mustEnrollMfa, revokeAllSessions } from '../../lib/auth';
+import { newSecret, verifyTotp, otpauthUrl } from '../../lib/totp';
+import { audit } from '../../lib/audit';
+const s = guard(Astro); if (s instanceof Response) return s;
+const sql = requireDb();
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd) {
+  const act = f(fd, 'action');
+  if (act === 'password') {
+    const [u] = await sql<any[]>`select password_hash from staff_users where id = ${s.user.id}`;
+    if (!(await verifyPassword(f(fd, 'current', 200), u.password_hash))) return done(Astro, '/admin/account', 'Your current password is not right.', 'err');
+    const np = f(fd, 'new', 200); const prob = passwordProblem(np);
+    if (prob) return done(Astro, '/admin/account', prob, 'err');
+    if (np !== f(fd, 'confirm', 200)) return done(Astro, '/admin/account', 'The two new passwords do not match.', 'err');
+    await sql`update staff_users set password_hash = ${await hashPassword(np)}, must_change_password = false where id = ${s.user.id}`;
+    await sql`delete from staff_sessions where user_id = ${s.user.id} and id <> ${s.sid}`;
+    await audit(actor(s), 'password_change', 'staff', s.user.id, undefined, undefined, ip(Astro));
+    return done(Astro, '/admin/account', 'Password changed. Other devices were signed out.');
+  }
+  if (act === 'mfa_start') { await sql`update staff_users set mfa_secret = ${newSecret()} where id = ${s.user.id} and not mfa_enabled`; return Astro.redirect('/admin/account?enroll=1', 303); }
+  if (act === 'mfa_confirm') {
+    const [u] = await sql<any[]>`select mfa_secret from staff_users where id = ${s.user.id}`;
+    if (!u.mfa_secret || !verifyTotp(u.mfa_secret, f(fd, 'code', 10))) return done(Astro, '/admin/account?enroll=1', 'That code did not match. Try the newest code.', 'err');
+    await sql`update staff_users set mfa_enabled = true where id = ${s.user.id}`; await markMfaOk(s.sid);
+    await audit(actor(s), 'mfa_enabled', 'staff', s.user.id, undefined, undefined, ip(Astro));
+    return done(Astro, '/admin', 'Two-step sign-in is on.');
+  }
+  if (act === 'signout_all') { await revokeAllSessions(s.user.id); return Astro.redirect('/admin/login', 303); }
+}
+const [me] = await sql<any[]>`select email, name, role, mfa_enabled, mfa_secret, last_login_at, must_change_password from staff_users where id = ${s.user.id}`;
+const enrolling = !me.mfa_enabled && me.mfa_secret && Astro.url.searchParams.has('enroll');
+const qr = enrolling ? await QRCode.toString(otpauthUrl(me.mfa_secret, me.email), { type: 'svg', margin: 1, width: 200 }) : '';
+const sessions = await sql<any[]>`select ip, user_agent, last_seen_at, id = ${s.sid} as current from staff_sessions where user_id = ${s.user.id} and expires_at > now() order by last_seen_at desc`;
+---
+<Admin title="My account">
+ {mustEnrollMfa(s) && <p class="flash err">Your role needs two-step sign-in. Please turn it on below to continue.</p>}
+ {me.must_change_password && <p class="flash err">Please set a new password.</p>}
+ <div class="grid2">
+  <section class="card"><h2>Two-step sign-in</h2>
+   {me.mfa_enabled ? <p><span class="chip ok">On</span> You enter a code from your phone each time you sign in.</p>
+    : enrolling ? (<>
+      <p>1. Scan this with Google Authenticator or Microsoft Authenticator.</p><div set:html={qr} style="width:200px" />
+      <p class="muted">Or type this key: <code>{me.mfa_secret}</code></p>
+      <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="mfa_confirm" /><div class="fld"><label for="code">2. Enter the 6-digit code</label><input id="code" name="code" inputmode="numeric" required /></div><button class="btn">Turn on</button></form></>)
+    : <form method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="mfa_start" /><p><span class="chip warn">Off</span> Protects the admin even if your password leaks.</p><button class="btn" style="margin-top:10px">Set up two-step sign-in</button></form>}
+  </section>
+  <section class="card"><h2>Change password</h2>
+   <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="password" />
+    <div class="fld"><label for="cur">Current password</label><input id="cur" name="current" type="password" autocomplete="current-password" required /></div>
+    <div class="fld"><label for="np">New password</label><input id="np" name="new" type="password" autocomplete="new-password" minlength="12" required /><small>At least 12 characters with letters and a number.</small></div>
+    <div class="fld"><label for="cp">New password again</label><input id="cp" name="confirm" type="password" autocomplete="new-password" required /></div>
+    <button class="btn">Change password</button></form>
+  </section>
+ </div>
+ <section class="card"><h2>Signed-in devices</h2>
+  <div class="tw"><table class="t"><thead><tr><th>Device</th><th>IP</th><th>Last active</th></tr></thead><tbody>{sessions.map((x) => <tr><td>{(x.user_agent || '').slice(0, 80)} {x.current && <span class="chip ok">This device</span>}</td><td>{x.ip}</td><td>{new Date(x.last_seen_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td></tr>)}</tbody></table></div>
+  <form method="post" style="margin-top:12px"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="signout_all" /><button class="btn ghost">Sign out everywhere</button></form>
+ </section>
+</Admin>

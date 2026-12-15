@@ -1,0 +1,412 @@
+---
+// Renders one CMS block. `home` switches to the homepage look (vine headings, drifting pods, more motion).
+import Icon from './Icon.astro';
+import Img from './Img.astro';
+import Md from './Md.astro';
+import Head from './Head.astro';
+import PackForm from './PackForm.astro';
+import { img as resolveImg, defaultSlot, loadMedia, toImg } from '../lib/media';
+import { getCatalog, getArticles } from '../lib/content';
+import { safeRead } from '../lib/db';
+import { href } from '../lib/site';
+import { rupees, fmtDate, waLink } from '../lib/util';
+import type { Settings } from '../lib/settings';
+
+interface Props { b: Record<string, any>; s: Settings; home?: boolean; idx?: number; first?: boolean; crumbs?: [string, string][] }
+const { b, s, home = false, idx = 0, first = false, crumbs = [] } = Astro.props;
+const t = b.type as string;
+const H = (u?: string) => href(Astro, u);
+const im = async (r?: string) => (r ? resolveImg(r) : null);
+
+// Data each block needs
+const image = await im(b.image);
+const items: any[] = Array.isArray(b.items) ? b.items : [];
+const itemImgs = await Promise.all(items.map((x) => im(x?.image)));
+let catalog: Awaited<ReturnType<typeof getCatalog>> | null = null;
+if (['product_card', 'dose_product', 'compare', 'home_hero'].includes(t)) catalog = await getCatalog();
+const rail = t === 'proof_rail' ? await Promise.all([defaultSlot('farm'), defaultSlot('founders'), defaultSlot('box')]) : [];
+const plant = t === 'plant' ? { poster: await im(b.pod_poster), seed: await im(b.seed_image), grow: await im(b.grow_image) } : null;
+const boxImg = t === 'home_hero' ? await im(b.box_image) : null;
+const arts = t === 'articles' ? await getArticles({ limit: Math.min(12, +(b.count || 3)), category: b.category || undefined }) : [];
+const artImgs = t === 'articles' ? await Promise.all(arts.map((a) => im(a.cover_media_id || a.cover))) : [];
+const doctors = t === 'doctors' ? await safeRead((sql) => sql`select slug, name, title, qualification, languages, bio, photo from doctors where published order by sort`, []) : [];
+const docImgs = await Promise.all(doctors.map((d: any) => im(d.photo)));
+const batches = t === 'batches' ? await safeRead((sql) => sql`select batch_no, sku, mfg_date, expiry, ldopa_pct, protein_g, report_url, report_media_id, qc_status from batches where qc_status in ('passed') order by mfg_date desc nulls last limit 20`,
+  [{ batch_no: 'K2038', ldopa_pct: 4.88, protein_g: 37.1, qc_status: 'passed', mfg_date: null, expiry: null, report_url: null }, { batch_no: 'K2039', ldopa_pct: 3.61, protein_g: 36.2, qc_status: 'passed', mfg_date: null, expiry: null, report_url: null }]) : [];
+const reviews = t === 'reviews' ? await safeRead((sql) => sql`select rating, title, body, name, city, verified, created_at from reviews where status = 'approved' and rating >= ${+(b.min || 1)} order by created_at desc limit 12`, []) : [];
+let gallery: any[] = [];
+if (t === 'gallery') {
+  const cols = String(b.collections || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const all = (await loadMedia()).all.filter((m) => m.mime?.startsWith('image/') && m.alt && (!cols.length || cols.includes(m.collection)));
+  gallery = all.slice(0, 60).map(toImg);
+}
+const cls = (extra = '') => [home ? 'sec' : 'blk', b.tint ? 'tint' : '', extra].filter(Boolean).join(' ');
+const drift = home && !b.tint && !b.dark;
+const hid = `h-${idx}`;
+const faqGroupId = b.group ? `faq-${String(b.group).toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : undefined;
+const cols = String(b.columns || '').split('|').map((x) => x.trim()).filter(Boolean);
+const yt = (u?: string) => { const m = String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : null; };
+---
+{t === 'home_hero' && (
+<section class="hero" aria-labelledby="h1">
+ <div class="hero-media" id="hm">
+  <picture>
+   <source media="(min-width:960px)" srcset="/img/hero-960.webp 960w, /img/hero-1600.webp 1600w" sizes="100vw" />
+   <img class="bg" src={image?.src && b.image !== 'hero' ? image.src : '/img/hero-m-640.webp'} width="640" height="853" alt={image?.alt || 'Rows of Naikurana vines on a trellis at our farm in Kannur, with ripe pods hanging from the canopy'} fetchpriority="high" />
+  </picture>
+  <div class="scrim"></div>
+  <span class="sprig" aria-hidden="true"></span>
+  {boxImg && <div class="hbox"><img src={boxImg.src} srcset={boxImg.srcset} sizes="(min-width:960px) 320px, 46vw" width={boxImg.width} height={boxImg.height} alt={boxImg.alt || 'Naikurana herbal food supplement box by JJ Herbals'} /></div>}
+ </div>
+ <div class="hero-copy wrap">
+  {b.eyebrow && <p class="eyebrow"><Icon name="leaf" />{b.eyebrow}</p>}
+  <h1 id="h1">{b.h1}</h1>
+  <Md class="lead" text={b.intro} tag="p" inline />
+  <div class="cta">{b.primary?.label && <a class="btn b-main" href={H(b.primary.url)}>{b.primary.label}<Icon name="i-arrow-right" /></a>}{b.secondary?.label && <a class="btn b-line" href={H(b.secondary.url)}>{b.secondary.label}</a>}</div>
+  {b.trust && <ul class="trust">{s.trust.map((x: string, i: number) => <li><Icon name={['sprout', 'flask', 'shield', 'smartphone'][i] || 'check'} />{x}</li>)}</ul>}
+ </div>
+</section>
+)}
+
+{t === 'page_hero' && (
+<section class:list={['phero', !image && 'plain']}>
+ <div class="wrap grid">
+  <div>
+   {crumbs.length > 0 && <nav class="crumbs" aria-label="Breadcrumb"><ol>{crumbs.map(([l, u], i) => <li>{i < crumbs.length - 1 ? <a href={u}>{l}</a> : <span aria-current="page">{l}</span>}</li>)}</ol></nav>}
+   {b.eyebrow && <p class="eyebrow"><Icon name="leaf" />{b.eyebrow}</p>}
+   <h1>{b.h1}</h1>
+   <Md class="lead" text={b.intro} tag="p" inline />
+   {b.highlight && <p class="hl">{b.highlight}</p>}
+   {(b.primary?.label || b.secondary?.label) && <div class="cta">{b.primary?.label && <a class="btn b-main" href={H(b.primary.url)} data-ev={String(b.primary.url).startsWith('wa:') ? 'wa_click' : undefined}>{b.primary.label}<Icon name="i-arrow-right" /></a>}{b.secondary?.label && <a class="btn b-line" href={H(b.secondary.url)} data-ev={String(b.secondary.url).startsWith('wa:') ? 'wa_click' : undefined} target={String(b.secondary.url).startsWith('wa:') ? '_blank' : undefined} rel="noopener">{String(b.secondary.url).startsWith('wa:') && <Icon brand name="whatsapp" />}{b.secondary.label}</a>}</div>}
+  </div>
+  {image && <div class="ph"><Img img={image} eager={first} sizes="(min-width:900px) 44vw, 92vw" /></div>}
+ </div>
+</section>
+)}
+
+{t === 'quick_answer' && (
+<section class={cls()} id={b.anchor}><div class="wrap narrow"><div class="qa rv"><b class="k">Quick answer</b><Md text={b.text} tag="p" inline /></div></div></section>
+)}
+
+{t === 'richtext' && (
+<section class={cls()} id={b.anchor}><div class="wrap"><div class="prose narrow" style="margin-inline:auto">{b.heading && <h2 class="rv">{b.heading}</h2>}<Md class="rv" text={b.body} /></div></div></section>
+)}
+
+{t === 'image_text' && (
+<section class={cls()} id={b.anchor}><div class:list={['wrap itx', b.side === 'left' && 'left']}>
+ <div class="prose rv">{b.heading && <h2>{b.heading}</h2>}<Md text={b.body} /></div>
+ <figure class="ph-w rv" style="--d:1;margin:0">{image && <div class="ph"><Img img={image} sizes="(min-width:900px) 45vw, 92vw" /></div>}{b.caption && <figcaption>{b.caption}</figcaption>}</figure>
+</div></section>
+)}
+
+{t === 'cards' && (
+<section class={cls()} id={b.anchor}><div class="wrap">
+ <Head heading={b.heading} sub={b.sub} eyebrow={b.eyebrow} home={home} />
+ <div class:list={[items.length === 4 ? 'grid4' : items.length === 2 ? 'grid2' : 'grid3']}>
+  {items.map((it, i) => { const Tag = it.url ? 'a' : 'div'; return (
+   <Tag class="icard rv" style={`--d:${i % 4}`} href={it.url ? H(it.url) : undefined}>
+    {itemImgs[i] ? <div class="ph"><Img img={itemImgs[i]} sizes="(min-width:1000px) 30vw, 92vw" /></div> : it.icon && <div class="ico"><Icon name={it.icon} /></div>}
+    <h3>{it.title}</h3><Md text={it.text} tag="p" inline />
+    {it.url && <span class="lnk" style="margin-top:12px">Read more<Icon name="i-arrow-right" /></span>}
+   </Tag>); })}
+ </div>
+</div></section>
+)}
+
+{t === 'situations' && (
+<section class={cls()}><div class="wrap"><Head heading={b.heading} home={home} />
+ <div class="sit">{items.map((it, i) => <blockquote class="rv" style={`--d:${i % 4}`}><Icon name="i-quote" /><span>“{it.text}”</span></blockquote>)}</div>
+</div></section>
+)}
+
+{t === 'list' && (
+<section class={cls()} id={b.anchor}><div class="wrap"><div class="narrow" style="margin-inline:auto">
+ <Head heading={b.heading} home={home} />
+ {b.intro && <Md class="prose rv" text={b.intro} />}
+ {b.style === 'tiles' ? <ul class="tiles" style="margin-top:20px">{items.map((it, i) => <li class="rv" style={`--d:${i % 4}`}><Md text={it.text} inline /></li>)}</ul>
+  : b.style === 'numbered' ? <ol class="nums" style="margin-top:20px">{items.map((it) => <li class="rv"><Md text={it.text} inline /></li>)}</ol>
+  : <ul class="ticks" style="margin-top:20px">{items.map((it) => <li class="rv"><Icon name="check" /><Md text={it.text} inline /></li>)}</ul>}
+</div></div></section>
+)}
+
+{t === 'research' && (
+<section class={cls()}><div class="wrap"><Head heading={b.heading} home={home} />
+ <div class="research">{items.map((it, i) => <article class="rv" style={`--d:${i % 3}`}><span class="fig">{it.figure}</span><Md text={it.text} tag="p" inline />{it.source && <small>{it.source}</small>}</article>)}</div>
+ {b.footnote && <p class="foot">{b.footnote}</p>}
+</div></section>
+)}
+
+{t === 'names_table' && (
+<section class={cls()}><div class="wrap narrow"><Head heading={b.heading} home={home} />
+ <div class="tbl rv"><table><tbody>{(b.rows || []).map((r: any) => <tr><th scope="row">{r.lang}</th><td><b>{r.name}</b></td></tr>)}</tbody></table></div>
+</div></section>
+)}
+
+{t === 'steps' && (
+<section class={cls()} id={b.anchor}><div class="wrap"><Head heading={b.heading} sub={b.intro} home={home} />
+ <ol class="steps" style={`--n:${Math.min(4, items.length || 3)}`}>{items.map((it, i) => <li class="rv" style={`--d:${i % 4}`}>{itemImgs[i] && <div class="ph"><Img img={itemImgs[i]} sizes="(min-width:900px) 30vw, 92vw" /></div>}<h3>{it.title}</h3><Md text={it.text} tag="p" inline /></li>)}</ol>
+</div></section>
+)}
+
+{t === 'table' && (
+<section class={cls()} id={b.anchor}><div class="wrap"><Head heading={b.heading} home={home} />
+ <div class="tbl rv"><table>{cols.length > 0 && <thead><tr>{cols.map((c) => <th scope="col">{c}</th>)}</tr></thead>}<tbody>{(b.rows || []).map((r: any) => <tr>{String(r.cells || '').split('|').map((c: string, i: number) => i === 0 ? <th scope="row"><Md text={c.trim()} inline /></th> : <td><Md text={c.trim()} inline /></td>)}</tr>)}</tbody></table></div>
+ {b.note && <p class="foot">{b.note}</p>}
+</div></section>
+)}
+
+{t === 'callout' && (
+<section class={cls()} id={b.anchor}><div class="wrap narrow"><div class:list={['callout rv', b.style === 'important' && 'important']}><Icon name={b.style === 'important' ? 'alert' : 'info'} /><div>{b.title && <h3>{b.title}</h3>}<Md text={b.text} /></div></div></div></section>
+)}
+
+{t === 'cta_band' && (
+<section class={home ? 'sec' : 'blk'}><div class="wrap"><div class="ctab rv"><span class="sprig" aria-hidden="true"></span>
+ <div><h2>{b.heading}</h2>{b.text && <p>{b.text}</p>}</div>
+ <div class="cta">{b.primary?.label && <a class="btn b-white" href={H(b.primary.url)}>{b.primary.label}<Icon name="i-arrow-right" /></a>}{b.secondary?.label && <a class="btn b-ghost" href={H(b.secondary.url)} target={String(b.secondary.url).startsWith('wa:') ? '_blank' : undefined} rel="noopener" data-ev={String(b.secondary.url).startsWith('wa:') ? 'wa_click' : undefined}>{String(b.secondary.url).startsWith('wa:') && <Icon brand name="whatsapp" />}{b.secondary.label}</a>}</div>
+</div></div></section>
+)}
+
+{t === 'faq' && (
+<section class={cls()} id={b.anchor || faqGroupId || (home ? 'faq' : undefined)}><div class="wrap">
+ <Head heading={b.heading || (b.group ? b.group : 'Common questions')} home={home} id={hid} />
+ <div class="faq rv">{items.map((it) => <details><summary>{it.q}<span class="pm"><Icon name="i-plus" /></span></summary><Md class="a" text={it.a} /></details>)}</div>
+</div></section>
+)}
+
+{t === 'video' && (
+<section class={cls()}><div class="wrap narrow"><Head heading={b.heading} home={home} />
+ <div class="vid rv">
+  {yt(b.youtube) ? <><img src={`https://i.ytimg.com/vi/${yt(b.youtube)}/hqdefault.jpg`} alt="" loading="lazy" width="480" height="360" /><button type="button" data-yt={yt(b.youtube)} aria-label={`Play video: ${b.title || b.heading || 'Naikurana'}`}><span><Icon name="i-play" /></span></button></>
+   : b.file ? <video controls preload="none" poster={(await im(b.poster))?.src} src={b.file} /> : <p class="empty" style="color:#fff">Video coming soon.</p>}
+ </div>
+ {b.transcript && <details class="tr"><summary>Read the transcript</summary><p>{b.transcript}</p></details>}
+</div></section>
+)}
+
+{t === 'related' && (
+<section class={cls()}><div class="wrap"><Head heading={b.heading || 'Keep reading'} home={home} />
+ <div class="rel">{items.map((it) => <a class="rv" href={H(it.url)}><b>{it.title}<Icon name="i-arrow-right" /></b>{it.text && <span>{it.text}</span>}</a>)}</div>
+</div></section>
+)}
+
+{t === 'sources' && items.length > 0 && (
+<section class="blk"><div class="wrap narrow"><div class="srcs"><b>Sources</b><ol>{items.map((it) => <li>{it.url ? <a href={it.url} target="_blank" rel="noopener nofollow">{it.label}</a> : it.label}</li>)}</ol></div></div></section>
+)}
+
+{t === 'proof_rail' && (
+<section class={cls()} aria-labelledby={hid}>
+ {drift && <div class="drift" data-n="5" aria-hidden="true"></div>}
+ <div class="wrap">
+  <Head heading={b.heading || s.rail.heading} sub={b.sub} home={home} id={hid} />
+  <div class="rail">
+   {[['farm', s.rail.farm], ['founders', s.rail.founders], ['box', s.rail.box]].map(([k, cap], i) => rail[i] && (
+    <figure class="rv" style={`--d:${i}`}><div class:list={['ph', k === 'box' && 'boxph']}><Img img={rail[i]} sizes={k === 'box' ? '(min-width:760px) 20vw, 50vw' : '(min-width:760px) 33vw, 82vw'} alt={rail[i]?.alt || cap} /></div><figcaption>{cap}</figcaption></figure>
+   ))}
+  </div>
+ </div>
+</section>
+)}
+
+{t === 'plant' && plant && (
+<section class="sec tint" id="plant" aria-labelledby={hid}><div class="wrap">
+ <Head heading={b.heading} sub={b.sub} home id={hid} />
+ <div class="bento">
+  <article class="tile t-pod rv">
+   <div class="ph"><video data-lazy muted loop playsinline preload="none" data-poster={plant.poster?.src} width="540" height="960" aria-label="Naikurana pods swaying on the vine"><source data-src={b.pod_video} type="video/mp4" /></video></div>
+   <div class="tx"><h3>{b.pod_title}</h3><Md text={b.pod_text} tag="p" inline /></div>
+  </article>
+  <article class="tile t-names rv" style="--d:1"><div class="tx"><h3>{b.names_title}</h3>
+   <table class="names"><caption class="sr">Names of Naikurana in different languages</caption><tbody>{(b.names || []).map((n: any) => <tr><th scope="row">{n.lang}</th><td lang={/[ഀ-ൿ]/.test(n.name) ? 'ml' : undefined}>{n.lang === 'Botanical' ? <i>{n.name}</i> : n.name}</td></tr>)}</tbody></table></div>
+  </article>
+  <article class="tile t-seed rv" style="--d:2"><div class="ph"><Img img={plant.seed} sizes="(min-width:1080px) 30vw, (min-width:760px) 45vw, 92vw" alt="A heap of dried Naikurana seeds" /></div><div class="tx"><h3>{b.seed_title}</h3><Md text={b.seed_text} tag="p" inline /></div></article>
+  <article class="tile t-grow rv" style="--d:3"><div class="ph"><Img img={plant.grow} sizes="(min-width:1080px) 30vw, (min-width:760px) 45vw, 92vw" alt="Naikurana vines on a hillside farm in the Western Ghats" /></div><div class="tx"><h3>{b.grow_title}</h3><Md text={b.grow_text} tag="p" inline /></div></article>
+  <article class="tile t-name rv"><span class="sprig" aria-hidden="true"></span><div class="tx"><h3>{b.name_title}</h3><blockquote><Md text={b.name_text} tag="p" inline /></blockquote></div></article>
+ </div>
+</div></section>
+)}
+
+{t === 'five' && (
+<section class={cls()} aria-labelledby={hid}>
+ {drift && <div class="drift" data-n="6" aria-hidden="true"></div>}
+ <div class="wrap"><Head heading={b.heading} sub={b.sub} home={home} id={hid} />
+ <ul class="five">{s.five.map((f: any, i: number) => <li class="rv" style={`--d:${i}`}><div class="ico"><Icon name={f.icon} five /></div><h3>{f.title}</h3><p>{f.text}</p></li>)}</ul>
+</div></section>
+)}
+
+{t === 'family' && (
+<section class={cls()} id="family" aria-labelledby={hid}><div class="wrap"><Head heading={b.heading} sub={b.sub} home={home} id={hid} />
+ <div class="fam">{s.family.map((f: any, i: number) => (
+  <a class="ft rv" style={`--d:${i}`} href={f.url}><span class="dial"><svg class="r" viewBox="0 0 36 36"><circle class="bgc" cx="18" cy="18" r="15.9" /><circle class="fg" cx="18" cy="18" r="15.9" style={`--v:${f.pct}`} pathLength="100" /></svg><Icon name={f.icon} /></span><span><h3>{f.title}</h3><p>{f.text}</p><span class="sv">{f.serving}</span></span></a>
+ ))}</div>
+</div></section>
+)}
+
+{t === 'dosage' && (
+<section class={cls()} id="dosage"><div class="wrap"><div class="narrow" style="margin-inline:auto"><div class="dose rv">
+ <h3>{b.heading || s.dosage.heading}</h3><p class="sub">{s.dosage.sub}</p>
+ <div class="times"><div class="time"><Icon name="sun" /><div><b>Morning</b><span>{s.dosage.morning}</span></div></div><div class="time"><Icon name="moon" /><div><b>Night</b><span>{s.dosage.night}</span></div></div></div>
+ <ul class="dl">
+  <li><Icon name="clock" /><span>{s.dosage.timing}</span></li>
+  {s.dosage.serving && !s.dosage.serving.startsWith('[') && <li><Icon name="milk" /><span>{s.dosage.serving}</span></li>}
+  <li><Icon name="baby" /><span><b>Children:</b> {s.dosage.children}</span></li>
+  <li class="no"><Icon name="ban" /><span><b>Not for</b> {s.dosage.not_for.replace(/^./, (c: string) => c.toLowerCase())}</span></li>
+  <li><Icon name="leaf" /><Md text={s.dosage.diet} inline /></li>
+ </ul>
+ {b.tip && <p class="foot"><b>Tip:</b> <Md text={b.tip} inline /></p>}
+ <a class="lnk" href="/how-to-use">Full guide to taking it<Icon name="i-arrow-right" /></a>
+</div></div></div></section>
+)}
+
+{t === 'lifestyle' && (
+<section class={cls()}><div class="wrap narrow"><div class="life rv"><p><b>Lifestyle matters.</b> {b.long ? s.lifestyle.long : s.lifestyle.short}</p>{(b.tips || []).length > 0 && <ul>{b.tips.map((x: any) => <li>{x.text}</li>)}</ul>}</div></div></section>
+)}
+
+{t === 'product_card' && catalog && (
+<section class={cls('tint')} id="buy"><div class="wrap"><Head heading={b.heading || 'Choose your pack'} sub={b.sub} home={home} />
+ <div class="narrow" style="margin-inline:auto;max-width:560px"><PackForm variants={catalog.variants} defaultSku={b.default_sku || 'NKR-030'} whatsapp={s.site.whatsapp} title="Naikurana" blurb="Herbal food supplement and health drink, from our farm in Kannur." buyNow /></div>
+</div></section>
+)}
+
+{t === 'dose_product' && catalog && (
+<section class="sec tint" id={b.anchor || 'shop'} aria-labelledby={hid}><div class="wrap">
+ <Head heading={b.heading} sub={b.sub} home={home} id={hid} />
+ <div class="buy">
+  <div class="dose rv">
+   <h3>{s.dosage.heading}</h3><p class="sub">{s.dosage.sub}</p>
+   <div class="times"><div class="time"><Icon name="sun" /><div><b>Morning</b><span>{s.dosage.morning}</span></div></div><div class="time"><Icon name="moon" /><div><b>Night</b><span>{s.dosage.night}</span></div></div></div>
+   <ul class="dl">
+    <li><Icon name="clock" /><span>{s.dosage.timing}</span></li>
+    <li><Icon name="baby" /><span><b>Children:</b> {s.dosage.children}</span></li>
+    <li class="no"><Icon name="ban" /><span><b>Not for</b> {s.dosage.not_for.replace(/^./, (c: string) => c.toLowerCase())}</span></li>
+    <li><Icon name="leaf" /><Md text={s.dosage.diet} inline /></li>
+   </ul>
+   <a class="lnk" href="/how-to-use">Full guide to taking it<Icon name="i-arrow-right" /></a>
+  </div>
+  <PackForm variants={catalog.variants} whatsapp={s.site.whatsapp} title="Naikurana" blurb="Herbal food supplement and health drink, from our farm in Kannur." id="pf" />
+ </div>
+</div></section>
+)}
+
+{t === 'benefit_grid' && (
+<section class:list={[home ? 'sec' : 'blk', b.dark && 'men', b.tint && 'tint']} id={b.anchor} aria-labelledby={hid}>
+ {b.dark && <span class="sprig" aria-hidden="true"></span>}
+ {drift && <div class="drift" data-n="4" aria-hidden="true"></div>}
+ <div class="wrap">
+  <Head heading={b.heading} sub={b.sub} eyebrow={b.eyebrow} home={home || b.dark} id={hid} />
+  <div class:list={['cards', items.length > 4 || items.length === 4 && !b.dark ? 'c4' : '']}>
+   {items.map((it, i) => (
+    <a class="card rv" style={`--d:${i % 4}`} href={H(it.url)}><div class="ph">{itemImgs[i] && <Img img={itemImgs[i]} alt="" sizes={items.length > 4 || !b.dark ? '(min-width:1080px) 23vw, (min-width:640px) 46vw, 92vw' : '(min-width:640px) 46vw, 92vw'} />}</div><div class="tx"><h3>{it.title}</h3><p>{it.text}</p><span class="lnk">Read more<Icon name="i-arrow-right" /></span></div></a>
+   ))}
+  </div>
+  {b.dark && (b.note || b.consult_button) && <div class="mfoot rv">{b.note && <p class="note">{b.note}</p>}{b.consult_button && <a class="btn b-white" href="/consult"><Icon name="stethoscope" />Ask a doctor privately</a>}<a class="btn b-ghost" href="/benefits/mens-health">Men's health guide</a></div>}
+  {b.science_link && <div class="sci rv"><p><Icon name="sparkles" />The science: how L-DOPA becomes dopamine</p><a class="lnk" href="/science/l-dopa-and-dopamine">Read the science<Icon name="i-arrow-right" /></a></div>}
+ </div>
+</section>
+)}
+
+{t === 'final_cta' && (
+<section class="final" aria-labelledby={hid}>
+ <div class="ph">{image && <img id="fimg" src={image.src} srcset={image.srcset || undefined} sizes="100vw" width={image.width} height={image.height} loading="lazy" decoding="async" alt="" />}</div>
+ <span class="sprig" aria-hidden="true"></span>
+ <div class="wrap">
+  <h2 id={hid}>{b.heading}</h2><p>{b.text}</p>
+  <div class="cta"><a class="btn b-white" href={home ? '#shop' : '/shop/naikurana'}>Shop now<Icon name="i-arrow-right" /></a><a class="btn b-ghost" href={waLink(s.site.whatsapp, 'WEB')} target="_blank" rel="noopener" data-ev="wa_click"><Icon brand name="whatsapp" />Ask us on WhatsApp</a></div>
+ </div>
+</section>
+)}
+
+{t === 'contact_form' && (
+<section class={cls()} id="contact-form"><div class="wrap"><div class="narrow card-box rv" style="margin-inline:auto;max-width:720px">
+ <h2 style="font-size:clamp(26px,3vw,34px);margin-bottom:8px">{b.heading || 'Send us a message'}</h2>
+ {b.intro && <Md class="sub" text={b.intro} />}
+ <form class="form" action="/api/contact" method="post" data-ajax="reset" data-ev="contact_submit">
+  <div class="row2"><div class="field"><label for="cf-n">Your name</label><input id="cf-n" name="name" autocomplete="name" required maxlength="80" /></div>
+  <div class="field"><label for="cf-p">Phone or WhatsApp</label><input id="cf-p" name="phone" inputmode="tel" autocomplete="tel" required minlength="10" maxlength="16" /></div></div>
+  <div class="field"><label for="cf-e">Email (optional)</label><input id="cf-e" name="email" type="email" autocomplete="email" maxlength="120" /></div>
+  <div class="field"><label for="cf-t">Topic</label><select id="cf-t" name="topic"><option>Order or delivery</option><option>How to take Naikurana</option><option>Wholesale or dealership</option><option>Order from abroad</option><option>Something else</option></select></div>
+  <div class="field"><label for="cf-m">Message</label><textarea id="cf-m" name="message" required maxlength="2000"></textarea></div>
+  <div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" /></label></div>
+  <label class="chk"><input type="checkbox" name="consent" value="1" required /><span>I agree that Naikurana may contact me about this message. See our <a class="lnk-u" href="/policies/privacy">privacy policy</a>.</span></label>
+  <button class="btn b-main" type="submit">Send message<Icon name="i-arrow-right" /></button>
+ </form>
+</div></div></section>
+)}
+
+{t === 'contact_details' && (
+<section class={cls()}><div class="wrap"><Head heading={b.heading} home={home} />
+ <div class="grid3">
+  <a class="icard rv" href={waLink(s.site.whatsapp, 'CONTACT')} target="_blank" rel="noopener" data-ev="wa_click"><div class="ico"><Icon brand name="whatsapp" /></div><h3>WhatsApp</h3><p>{s.site.phone_display}<br />{s.site.hours}</p></a>
+  <a class="icard rv" style="--d:1" href={`tel:${s.site.phone_e164}`}><div class="ico"><Icon name="phone" /></div><h3>Call us</h3><p>Customer care {s.site.phone_display}{s.site.office_phone && <><br />Office {s.site.office_phone}</>}</p></a>
+  <a class="icard rv" style="--d:2" href={`mailto:${s.site.email}`}><div class="ico"><Icon name="mail" /></div><h3>Email</h3><p>{s.site.email}<br />We reply within one working day.</p></a>
+ </div>
+ <div class="itx" style="margin-top:28px">
+  <div class="prose rv"><h3>Our address</h3><p>{s.site.legal_entity}<br />{s.site.address}</p><p>FSSAI Lic. No. {s.site.fssai}{s.site.gstin && !s.site.gstin.startsWith('[') && <><br />GSTIN {s.site.gstin}</>}</p><p><b>Grievance officer:</b> {s.site.grievance_officer}, <a href={`mailto:${s.site.grievance_email}`}>{s.site.grievance_email}</a></p></div>
+  {b.map && s.site.map_embed && <div class="vid rv" style="aspect-ratio:4/3"><iframe src={s.site.map_embed} title="Map: JJ Herbals, Irikkur, Kannur" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>}
+ </div>
+</div></section>
+)}
+
+{t === 'lead_magnet' && (
+<section class={cls('tint')}><div class="wrap"><div class="ctab rv"><span class="sprig" aria-hidden="true"></span>
+ <div><h2>{b.heading || 'Free: Kerala Health Food Guide'}</h2><Md text={b.text} tag="p" inline /></div>
+ <form class="form" action="/api/leads" method="post" data-ajax="reset" data-ev="lead">
+  <input type="hidden" name="kind" value="lead_magnet" />
+  <div class="field"><label for="lm-p" style="color:#fff">WhatsApp number</label><input id="lm-p" name="phone" inputmode="tel" autocomplete="tel" required minlength="10" maxlength="16" /></div>
+  <label class="chk" style="color:#fff"><input type="checkbox" name="consent" value="1" required /><span>Send it to me on WhatsApp. I can stop anytime.</span></label>
+  <button class="btn b-white" type="submit">{b.button || 'Send me the guide'}</button>
+ </form>
+</div></div></section>
+)}
+
+{t === 'gallery' && (
+<section class={cls()}><div class="wrap"><Head heading={b.heading} home={home} />
+ {gallery.length ? <div class="gal">{gallery.map((g) => <figure class="rv"><Img img={g} sizes="(min-width:900px) 30vw, 46vw" />{g.caption && <figcaption>{g.caption}</figcaption>}</figure>)}</div> : <p class="empty">Photos are on their way.</p>}
+</div></section>
+)}
+
+{t === 'articles' && (
+<section class={cls()}><div class="wrap"><Head heading={b.heading} home={home} />
+ {arts.length ? <div class="arts">{arts.map((a, i) => <a class="rv" style={`--d:${i % 3}`} href={`/learn/${a.slug}`}><div class="ph">{artImgs[i] ? <Img img={artImgs[i]} sizes="(min-width:760px) 30vw, 92vw" alt="" /> : <img src="/img/seeds-500.webp" width="500" height="500" loading="lazy" alt="" />}</div><div class="tx"><small>{a.category}</small><h3>{a.title}</h3><p>{a.excerpt}</p></div></a>)}</div> : <p class="empty">New articles are coming soon.</p>}
+</div></section>
+)}
+
+{t === 'doctors' && (
+<section class={cls()}><div class="wrap"><Head heading={b.heading} sub={b.sub} home={home} />
+ {doctors.length ? <div class="docs">{doctors.map((d: any, i: number) => <article class="rv" style={`--d:${i}`}>{docImgs[i] && <Img img={docImgs[i]} sizes="120px" alt={d.name} />}<h3>{d.name}</h3><p class="foot" style="margin:4px 0 8px">{d.qualification}</p><p style="font-size:16px;color:var(--muted)">{d.bio}</p><p class="foot">Speaks {(d.languages || []).join(', ')}</p></article>)}</div>
+  : <div class="callout rv"><Icon name="stethoscope" /><div><h3>Our Ayurvedic doctors</h3><p>Calls are with a registered Ayurvedic doctor from our panel. Doctor profiles appear here once their details are verified.</p></div></div>}
+</div></section>
+)}
+
+{t === 'batches' && (
+<section class={cls()} id="lab-results"><div class="wrap"><Head heading={b.heading || 'Lab results by batch'} sub={b.sub} home={home} />
+ <div class="tbl rv"><table><thead><tr><th scope="col">Batch</th><th scope="col">Natural L-DOPA</th><th scope="col">Protein (per 100 g)</th><th scope="col">Made</th><th scope="col">Report</th></tr></thead>
+ <tbody>{batches.map((r: any) => <tr><th scope="row"><a class="lnk-u" href={`/quality/batch/${r.batch_no.toLowerCase()}`}>{r.batch_no}</a></th><td>{r.ldopa_pct != null ? `${r.ldopa_pct}%` : '–'}</td><td>{r.protein_g != null ? `${r.protein_g} g` : '–'}</td><td>{r.mfg_date ? fmtDate(r.mfg_date, { month: 'short', year: 'numeric' }) : '–'}</td><td>{r.report_url ? <a class="lnk-u" href={r.report_url} target="_blank" rel="noopener">View PDF</a> : 'On request'}</td></tr>)}</tbody></table></div>
+ <form id="verify" class="card-box rv" action="/quality/verify" method="get" style="margin-top:20px;display:flex;flex-wrap:wrap;gap:12px;align-items:end"><div class="field" style="flex:1;min-width:200px"><label for="bno">Check your box: enter the batch number printed on it</label><input class="inp" id="bno" name="batch" placeholder="e.g. K2038" required maxlength="20" autocapitalize="characters" /></div><button class="btn b-main" type="submit">Check batch</button></form>
+</div></section>
+)}
+
+{t === 'reviews' && (
+<section class={cls()}><div class="wrap"><Head heading={b.heading} home={home} />
+ {reviews.length ? <div class="rvw">{reviews.map((r: any) => <article class="rv"><div class="stars" aria-label={`${r.rating} out of 5`}>{Array.from({ length: r.rating }).map(() => <Icon name="star" />)}</div>{r.title && <h3 style="margin-top:10px;font-size:18px">{r.title}</h3>}<p style="margin-top:8px;color:var(--muted);font-size:16.5px">{r.body}</p><p class="who">{r.name}{r.city && `, ${r.city}`}{r.verified && ' · Verified buyer'}</p></article>)}</div>
+  : <p class="empty">Reviews from verified buyers will appear here.</p>}
+</div></section>
+)}
+
+{t === 'compare' && catalog && (
+<section class={cls()} id="compare"><div class="wrap"><Head heading={b.heading} home={home} />
+ <div class="tbl rv"><table><thead><tr><th scope="col">Pack</th><th scope="col">Price</th><th scope="col">Per day</th><th scope="col">Best for</th><th scope="col"><span class="sr">Buy</span></th></tr></thead>
+ <tbody>{catalog.variants.filter((v) => v.active).map((v) => <tr><th scope="row">{v.label}{v.badge && <> <span class="chip ok">{v.badge}</span></>}</th><td>{rupees(v.price_paise)}</td><td>{rupees(Math.round(v.price_paise / v.days / 100) * 100)}</td><td>{v.best_for}</td><td><a class="lnk" href={`/shop/naikurana?pack=${v.sku}`}>Choose<Icon name="i-arrow-right" /></a></td></tr>)}</tbody></table></div>
+ {b.calculator && (
+  <div class="card-box rv" style="margin-top:24px" id="calc" data-calc={JSON.stringify(catalog.variants.filter((v) => v.active).map((v) => [v.sku, v.label, v.days, v.price_paise]))}>
+   <h3>Family calculator</h3><p class="sub" style="margin-bottom:16px">How many people will take it? Children count as one-fourth.</p>
+   <div class="row2"><div class="field"><label for="ca">Adults</label><input class="inp" id="ca" type="number" min="0" max="10" value="2" /></div><div class="field"><label for="cc2">Children</label><input class="inp" id="cc2" type="number" min="0" max="10" value="0" /></div></div>
+   <p style="margin-top:16px;font-size:19px;color:var(--forest)" aria-live="polite" id="cr"></p>
+   <script is:inline>(()=>{const b=document.getElementById('calc');if(!b)return;const v=JSON.parse(b.dataset.calc);const f=()=>{const a=+document.getElementById('ca').value||0,c=+document.getElementById('cc2').value||0,u=a+c/4;if(!u){document.getElementById('cr').textContent='Add at least one person.';return}const d=v.map(x=>[x,Math.floor(x[2]/u)]);const best=v[v.length-1];document.getElementById('cr').innerHTML='';const p=document.createElement('span');p.textContent=`The ${best[1]} lasts about ${Math.floor(best[2]/u)} days for your family (${u} servings a day).`;document.getElementById('cr').append(p)};b.addEventListener('input',f);f()})()</script>
+  </div>
+ )}
+</div></section>
+)}
+
+{t === 'legal' && (
+<section class="blk"><div class="wrap"><div class="prose narrow" style="margin-inline:auto">{b.effective && <p class="foot">Effective {b.effective}</p>}<Md text={b.body} /></div></div></section>
+)}

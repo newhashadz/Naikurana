@@ -1,0 +1,84 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { guard, has, postForm, f, fnum, fbool, done, actor, ip, rupeesToPaise, isUuid } from '../../lib/admin';
+import { requireDb } from '../../lib/db';
+import { audit } from '../../lib/audit';
+import { purge } from '../../lib/cache';
+import { rupees, fmtDateTime } from '../../lib/util';
+const s = guard(Astro, ['products.edit', 'stock.edit', 'prices.request', 'prices.approve']); if (s instanceof Response) return s;
+const sql = requireDb();
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd) {
+  const act = f(fd, 'action'); const me = actor(s); const vid = f(fd, 'variant', 40);
+  const [v] = isUuid(vid) ? await sql<any[]>`select * from product_variants where id = ${vid}` : [null];
+  if (act === 'price' && v) {
+    if (!has(s, 'prices.request')) return done(Astro, '/admin/products', 'Not allowed.', 'err');
+    const np = rupeesToPaise(f(fd, 'price', 20));
+    if (!np || np < 100) return done(Astro, '/admin/products', 'Enter a valid price.', 'err');
+    await sql`insert into price_changes (variant_id, old_price_paise, new_price_paise, reason, requested_by) values (${v.id}, ${v.price_paise}, ${np}, ${f(fd, 'reason', 200)}, ${s.user.id})`;
+    await audit(me, 'price_request', 'variant', v.sku, { price: v.price_paise }, { price: np }, ip(Astro));
+    return done(Astro, '/admin/products', `Price change for ${v.sku} sent for approval. A second person must approve it.`);
+  }
+  if ((act === 'approve' || act === 'reject') && has(s, 'prices.approve')) {
+    const [pc] = isUuid(f(fd, 'pc', 40)) ? await sql<any[]>`select * from price_changes where id = ${f(fd, 'pc', 40)} and status = 'pending'` : [];
+    if (!pc) return done(Astro, '/admin/products', 'Already decided.', 'err');
+    if (pc.requested_by === s.user.id) return done(Astro, '/admin/products', 'You cannot approve your own price change. Ask another admin or owner.', 'err');
+    await sql.begin(async (tx) => {
+      await tx`update price_changes set status = ${act === 'approve' ? 'approved' : 'rejected'}, decided_by = ${s.user.id}, decided_at = now() where id = ${pc.id}`;
+      if (act === 'approve') await tx`update product_variants set price_paise = ${pc.new_price_paise}, updated_at = now() where id = ${pc.variant_id}`;
+    });
+    await audit(me, 'price_' + act, 'variant', pc.variant_id, { price: pc.old_price_paise }, { price: pc.new_price_paise }, ip(Astro));
+    if (act === 'approve') purge(['site']).catch(() => {});
+    return done(Astro, '/admin/products', act === 'approve' ? 'Price approved and live.' : 'Price change rejected.');
+  }
+  if (act === 'stock' && v && has(s, 'stock.edit')) {
+    const delta = Math.trunc(fnum(fd, 'delta') || 0); const reason = f(fd, 'reason', 30) || 'adjust';
+    if (!delta) return done(Astro, '/admin/products', 'Enter how many to add (or a minus number to remove).', 'err');
+    await sql`update product_variants set stock = stock + ${delta}, updated_at = now() where id = ${v.id}`;
+    await sql`insert into stock_moves (variant_id, delta, reason, batch_no, by_label) values (${v.id}, ${delta}, ${reason}, ${f(fd, 'batch', 20) || null}, ${me.label})`;
+    await audit(me, 'stock', 'variant', v.sku, { stock: v.stock }, { stock: v.stock + delta, reason }, ip(Astro));
+    purge(['site']).catch(() => {});
+    return done(Astro, '/admin/products', `${v.sku}: stock ${delta > 0 ? '+' : ''}${delta}.`);
+  }
+  if (act === 'details' && v && has(s, 'products.edit')) {
+    const data = { label: f(fd, 'label', 60), short: f(fd, 'short', 30), badge: f(fd, 'badge', 30) || null, best_for: f(fd, 'best_for', 120) || null, active: fbool(fd, 'active'), track_stock: fbool(fd, 'track_stock'), low_stock_threshold: Math.max(0, Math.trunc(fnum(fd, 'low') ?? 20)), sort: Math.trunc(fnum(fd, 'sort') ?? v.sort) };
+    await sql`update product_variants set ${sql(data)}, updated_at = now() where id = ${v.id}`;
+    await audit(me, 'variant_update', 'variant', v.sku, undefined, data, ip(Astro)); purge(['site']).catch(() => {});
+    return done(Astro, '/admin/products', `${v.sku} saved.`);
+  }
+  if (act === 'product' && has(s, 'products.edit')) {
+    const images = f(fd, 'images', 1000).split(',').map((x) => x.trim()).filter(Boolean).slice(0, 8);
+    await sql`update products set name = ${f(fd, 'name', 80)}, subtitle = ${f(fd, 'subtitle', 200)}, category_line = ${f(fd, 'category_line', 80)}, images = ${sql.json(images)}, updated_at = now() where slug = 'naikurana'`;
+    await audit(me, 'product_update', 'product', 'naikurana', undefined, { images }, ip(Astro)); purge(['site']).catch(() => {});
+    return done(Astro, '/admin/products', 'Product saved.');
+  }
+  return done(Astro, '/admin/products', 'Not allowed.', 'err');
+}
+const [p] = await sql<any[]>`select * from products where slug = 'naikurana'`;
+const vs = await sql<any[]>`select * from product_variants order by sort`;
+const pcs = await sql<any[]>`select pc.*, v.sku, u.name requester from price_changes pc join product_variants v on v.id = pc.variant_id join staff_users u on u.id = pc.requested_by order by pc.created_at desc limit 20`;
+const moves = await sql<any[]>`select m.*, v.sku from stock_moves m join product_variants v on v.id = m.variant_id order by at desc limit 25`;
+const H = (name: string, value: string) => ({ name, value });
+---
+<Admin title="Products and stock">
+ {pcs.filter((x) => x.status === 'pending').length > 0 && <section class="card"><h2>Price changes waiting for approval</h2>
+  {pcs.filter((x) => x.status === 'pending').map((x) => <div class="acts" style="margin-bottom:8px"><span><b>{x.sku}</b>: {rupees(x.old_price_paise)} → <b>{rupees(x.new_price_paise)}</b> · asked by {x.requester} · {x.reason}</span>
+   {has(s, 'prices.approve') && x.requested_by !== s.user.id ? <><form method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="approve" /><input type="hidden" name="pc" value={x.id} /><button class="btn sm">Approve</button></form><form method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="reject" /><input type="hidden" name="pc" value={x.id} /><button class="btn ghost sm">Reject</button></form></> : <span class="muted">Needs a different admin or owner to approve.</span>}</div>)}
+ </section>}
+ <section class="card"><h2>Packs</h2><p class="muted">Prices change only after a second person approves (protects against mistakes and misuse). Stock goes down automatically when an order is paid and back up if it is cancelled.</p>
+  {vs.map((v) => <details class="blk" style="margin-top:10px"><summary><span class="bt">{v.sku} · {v.label} <small>{rupees(v.price_paise)} · stock {v.stock}{v.track_stock && v.stock <= v.low_stock_threshold ? ' (low)' : ''}{!v.active && ' · hidden'}</small></span></summary><div class="bd">
+   {has(s, 'products.edit') && <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="details" /><input type="hidden" name="variant" value={v.id} />
+    <div class="row"><div class="fld"><label>Name</label><input name="label" value={v.label} /></div><div class="fld"><label>Short name</label><input name="short" value={v.short} /></div><div class="fld"><label>Badge</label><input name="badge" value={v.badge || ''} /></div></div>
+    <div class="row"><div class="fld"><label>Best for</label><input name="best_for" value={v.best_for || ''} /></div><div class="fld"><label>Low-stock alert at</label><input name="low" value={v.low_stock_threshold} /></div><div class="fld"><label>Order on page</label><input name="sort" value={v.sort} /></div></div>
+    <div class="acts"><label class="chk"><input type="checkbox" name="active" checked={v.active} />On sale</label><label class="chk"><input type="checkbox" name="track_stock" checked={v.track_stock} />Track stock</label><button class="btn sm">Save</button></div></form>}
+   {has(s, 'prices.request') && <form class="acts" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="price" /><input type="hidden" name="variant" value={v.id} /><label class="lbl">New price ₹</label><input name="price" style="width:120px" inputmode="decimal" /><input name="reason" placeholder="Reason" style="width:220px" /><button class="btn ghost sm">Request price change</button></form>}
+   {has(s, 'stock.edit') && <form class="acts" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="stock" /><input type="hidden" name="variant" value={v.id} /><label class="lbl">Stock +/−</label><input name="delta" style="width:100px" inputmode="numeric" /><select name="reason" style="width:150px"><option value="received">Received</option><option value="adjust">Count correction</option><option value="damaged">Damaged</option><option value="sample">Samples</option></select><input name="batch" placeholder="Batch no." style="width:120px" /><button class="btn ghost sm">Update stock</button></form>}
+  </div></details>)}
+ </section>
+ {has(s, 'products.edit') && p && <section class="card"><h2>Product page</h2><form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="product" />
+  <div class="row"><div class="fld"><label>Name</label><input name="name" value={p.name} /></div><div class="fld"><label>Category line</label><input name="category_line" value={p.category_line} /></div></div>
+  <div class="fld"><label>Subtitle</label><input name="subtitle" value={p.subtitle || ''} /></div>
+  <div class="fld"><label>Gallery photos (media names or ids, comma separated, first is the main photo)</label><input name="images" id="pimg" value={(p.images || []).join(', ')} placeholder="box, seeds, pod, farm, founders" /><small>Use the Media library to upload. Replace "box" with the real box photo once it is ready.</small></div>
+  <div><button class="btn sm">Save</button> <a class="btn ghost sm" href="/admin/pages">Edit the rest of the product page</a></div></form></section>}
+ <section class="card"><h2>Recent stock moves</h2><div class="tw"><table class="t"><thead><tr><th>When</th><th>Pack</th><th>Change</th><th>Why</th><th>By</th></tr></thead><tbody>{moves.map((m) => <tr><td class="nowrap">{fmtDateTime(m.at)}</td><td>{m.sku}</td><td>{m.delta > 0 ? '+' : ''}{m.delta}</td><td>{m.reason}{m.batch_no && ` · ${m.batch_no}`}</td><td class="muted">{m.by_label.split(' <')[0]}</td></tr>)}</tbody></table></div></section>
+</Admin>

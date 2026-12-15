@@ -1,0 +1,51 @@
+---
+import Site from '../../layouts/Site.astro';
+import Icon from '../../components/Icon.astro';
+import { db } from '../../lib/db';
+import { noStore } from '../../lib/cache';
+import { sha256 } from '../../lib/razorpay';
+import { rupees, fmtDateTime, waLink } from '../../lib/util';
+import { STATUS_LABEL } from '../../lib/orders';
+import { prepare } from '../../lib/site';
+noStore(Astro.response.headers);
+const s = await prepare(Astro);
+const no = String(Astro.params.no || '').toUpperCase();
+const t = Astro.url.searchParams.get('t') || '';
+const sql = db();
+const [o] = sql && t ? await sql<any[]>`select * from orders where order_no = ${no}` : [];
+if (!o || o.access_token_hash !== sha256(t)) return Astro.rewrite('/404');
+const items = await sql!<any[]>`select name, qty, line_total_paise from order_items where order_id = ${o.id}`;
+const hist = await sql!<any[]>`select to_status, at from order_status_history where order_id = ${o.id} order by at`;
+const paid = !['pending_payment', 'payment_failed', 'payment_processing'].includes(o.status);
+const flow = ['paid', 'packed', 'shipped', 'delivered'];
+const reached = new Set(hist.map((h) => h.to_status));
+---
+<Site title={`Order ${o.order_no} | Naikurana`} robots="noindex, nofollow" canonical={null} hideBar>
+ <section class="blk"><div class="wrap narrow" style="max-width:820px">
+  {paid ? (
+   <div class="callout rv"><Icon name="check" /><div><h1 style="font-size:clamp(28px,3.4vw,40px)">Thank you, {o.contact_name.split(' ')[0]}. Your order is confirmed.</h1><p>Order <b>{o.order_no}</b>. We will send updates to {o.contact_phone} on WhatsApp and a receipt to {o.contact_email}.</p></div></div>
+  ) : o.status === 'payment_processing' ? (
+   <div class="callout important"><Icon name="clock" /><div><h1 style="font-size:32px">Payment is being confirmed</h1><p>Your bank has approved the payment and Razorpay is completing it. This page updates automatically. Order <b>{o.order_no}</b>.</p></div></div>
+  ) : (
+   <div class="callout important"><Icon name="alert" /><div><h1 style="font-size:32px">Payment not completed</h1><p>Order <b>{o.order_no}</b> is waiting for payment. <a class="lnk-u" href="/checkout">Try again</a> or <a class="lnk-u" href={waLink(s.site.whatsapp, 'PAY-' + o.order_no)} target="_blank" rel="noopener">ask us on WhatsApp</a>.</p></div></div>
+  )}
+  <div class="grid2" style="margin-top:24px">
+   <div class="card-box"><h2 style="font-size:20px;margin-bottom:12px">Status</h2>
+    <ol class="ostat">{flow.map((f) => <li class:list={[reached.has(f) && 'done']}><div><b>{STATUS_LABEL[f]}</b>{hist.filter((h) => h.to_status === f).map((h) => <span class="foot" style="display:block;margin:0">{fmtDateTime(h.at)}</span>)}</div></li>)}</ol>
+    {o.tracking_no && <p class="foot">Courier {o.courier}: tracking number <b>{o.tracking_no}</b></p>}
+   </div>
+   <div class="card-box"><h2 style="font-size:20px;margin-bottom:12px">Summary</h2>
+    <div class="sum" style="background:none;padding:0"><dl>
+     {items.map((i) => <><dt>{i.name} × {i.qty}</dt><dd>{rupees(i.line_total_paise)}</dd></>)}
+     {o.discount_paise > 0 && <><dt>Discount {o.coupon_code}</dt><dd>−{rupees(o.discount_paise)}</dd></>}
+     <dt>Delivery</dt><dd>{o.shipping_paise ? rupees(o.shipping_paise) : 'Free'}</dd>
+     <dt class="tot">Total paid</dt><dd class="tot">{rupees(o.total_paise)}</dd>
+    </dl></div>
+    <p class="foot">Delivering to {o.ship_city}, {o.ship_state} {o.ship_pincode}.</p>
+   </div>
+  </div>
+  <div class="card-box" style="margin-top:20px"><h2 style="font-size:20px">While you wait</h2><p class="sub" style="margin:8px 0 14px">Read how to take Naikurana: twice a day, in warm milk or water.</p><div class="cta" style="margin:0"><a class="btn b-main" href="/how-to-use">How to take it</a><a class="btn b-wa" href={waLink(s.site.whatsapp, 'ORDER-' + o.order_no)} target="_blank" rel="noopener"><Icon brand name="whatsapp" />Questions? WhatsApp us</a></div></div>
+ </div></section>
+ {paid && <script is:inline define:vars={{ no: o.order_no, total: o.total_paise }}>window.addEventListener('load',()=>{const k='nk_purchased_'+no;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');window.nkEv&&nkEv('purchase',{order:no,value:total/100});window.gtag&&gtag('event','purchase',{transaction_id:no,value:total/100,currency:'INR'})}})</script>}
+ {o.status === 'payment_processing' && <script is:inline>setTimeout(()=>location.reload(),6000)</script>}
+</Site>

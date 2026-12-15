@@ -1,0 +1,86 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { guard, has, postForm, f, fbool, fnum, done, actor, ip } from '../../lib/admin';
+import { requireDb } from '../../lib/db';
+import { audit } from '../../lib/audit';
+import { getSettings, saveSetting } from '../../lib/settings';
+import { aiConfigured, suggestTopics } from '../../lib/aiblog';
+import { kickAiQueue } from '../../lib/jobs';
+import { check } from '../../lib/compliance';
+import { fmtDateTime } from '../../lib/util';
+import { CATEGORIES } from '../../lib/articles';
+const s = guard(Astro, 'ai.run'); if (s instanceof Response) return s;
+const sql = requireDb();
+const here = '/admin/ai'; const me = actor(s);
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd) {
+  const act = f(fd, 'action');
+  if (act === 'settings') {
+    if (!has(s, 'settings.edit')) return done(Astro, here, 'Only admins change AI settings.', 'err');
+    const st = await getSettings();
+    const voice = f(fd, 'voice', 1500);
+    const comp = await check(voice);
+    if (comp.blocked.length) return done(Astro, here, `The voice notes contain words we cannot use: ${comp.blocked.map((b) => b.term).join(', ')}.`, 'err');
+    const v = { ...st.ai_blog, enabled: fbool(fd, 'enabled'), auto_publish: fbool(fd, 'auto_publish'), per_week: Math.min(7, Math.max(0, Math.trunc(fnum(fd, 'per_week') ?? 2))), words: Math.min(2500, Math.max(500, Math.trunc(fnum(fd, 'words') ?? 1100))), voice };
+    await saveSetting('ai_blog', v, s.user.email);
+    await audit(me, 'settings_ai', 'settings', 'ai_blog', st.ai_blog, v, ip(Astro));
+    return done(Astro, here, 'AI settings saved.');
+  }
+  if (act === 'add') {
+    const topic = f(fd, 'topic', 200);
+    if (topic.length < 8) return done(Astro, here, 'Describe the topic in a few words.', 'err');
+    await sql`insert into ai_blog_topics (topic, keyword, category, related_page, created_by) values (${topic}, ${f(fd, 'keyword', 80) || null}, ${CATEGORIES.includes(f(fd, 'category')) ? f(fd, 'category') : 'Family'}, ${f(fd, 'related_page', 120) || null}, ${s.user.email})`;
+    return done(Astro, here, 'Topic added to the queue.');
+  }
+  if (act === 'suggest') {
+    if (!aiConfigured()) return done(Astro, here, 'Add ANTHROPIC_API_KEY first (see the deploy guide).', 'err');
+    try {
+      const list = await suggestTopics(8);
+      for (const t of list) await sql`insert into ai_blog_topics (topic, keyword, category, related_page, status, created_by) values (${t.topic.slice(0, 200)}, ${t.keyword.slice(0, 80)}, ${CATEGORIES.includes(t.category) ? t.category : 'Family'}, ${t.related_page.slice(0, 120)}, 'skipped', ${'AI suggestion'})`;
+      return done(Astro, here, `${list.length} ideas added below as suggestions. Approve the ones you like.`);
+    } catch (e) { return done(Astro, here, (e as Error).message, 'err'); }
+  }
+  const tid0 = f(fd, 'id', 40); const tid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(tid0) ? tid0 : '';
+  if (act === 'approve' && tid) { await sql`update ai_blog_topics set status = 'queued', error = null, done_at = null where id = ${tid} and status in ('skipped','failed')`; return done(Astro, here, 'Topic queued.'); }
+  if (act === 'remove' && tid) { await sql`delete from ai_blog_topics where id = ${tid} and status <> 'generating'`; return done(Astro, here, 'Topic removed.'); }
+  if (act === 'run') {
+    if (!aiConfigured()) return done(Astro, here, 'Add ANTHROPIC_API_KEY first (see the deploy guide).', 'err');
+    const [{ n }] = await sql<any[]>`select count(*)::int n from ai_blog_topics where status = 'queued'`;
+    if (!n) return done(Astro, here, 'The queue is empty. Add or approve a topic first.', 'err');
+    try { await kickAiQueue({ force: true, max: 1 }); } catch (e) { return done(Astro, here, (e as Error).message, 'err'); }
+    await audit(me, 'ai_run', 'ai', null, undefined, undefined, ip(Astro));
+    return done(Astro, here, 'Writing has started. A draft appears under Articles in 1 to 3 minutes. Refresh this page to see progress.');
+  }
+  return done(Astro, here, 'Unknown action.', 'err');
+}
+const st = await getSettings();
+const topics = await sql<any[]>`select t.*, a.title article_title, a.status article_status from ai_blog_topics t left join articles a on a.id = t.article_id order by case t.status when 'generating' then 0 when 'queued' then 1 when 'skipped' then 2 when 'failed' then 3 else 4 end, t.created_at desc limit 100`;
+const [{ week }] = await sql<any[]>`select count(*)::int week from articles where origin = 'ai' and created_at > now() - interval '7 days'`;
+const pages = await sql<any[]>`select slug, title from pages where status = 'published' order by slug`;
+const LBL: Record<string, string> = { queued: 'In queue', generating: 'Writing…', done: 'Draft ready', failed: 'Failed', skipped: 'Suggestion' };
+---
+<Admin title="AI blog writer">
+ {!aiConfigured() && <p class="flash err">The AI writer is not connected yet. Add <code>ANTHROPIC_API_KEY</code> in Netlify’s environment variables (see the deploy guide).</p>}
+ <div class="card"><p style="margin:0">Claude writes <b>drafts only</b>. Every draft runs through the wording check and lands under <a href="/admin/articles?status=in_review">Articles → Waiting for review</a>. A person edits it, adds their name under “Reviewed by”, and publishes. {st.ai_blog.enabled ? <>Automatic writing is <b>on</b>: up to {st.ai_blog.per_week} drafts a week ({week} this week).</> : <>Automatic writing is <b>off</b>. You can still write one now.</>}</p></div>
+ <section class="card"><h2>Topic queue</h2>
+  <div class="acts" style="margin-bottom:12px">
+   <form method="post"><input type="hidden" name="_csrf" value={s.csrf} /><button class="btn sm" name="action" value="run">Write the next topic now</button></form>
+   <form method="post"><input type="hidden" name="_csrf" value={s.csrf} /><button class="btn ghost sm" name="action" value="suggest">Suggest 8 new topics</button></form>
+  </div>
+  <div class="tw"><table class="t"><thead><tr><th>Topic</th><th>Keyword</th><th>Status</th><th></th></tr></thead><tbody>
+   {topics.map((t) => <tr><td>{t.topic}<br /><small class="muted">{t.category}{t.related_page && ` · supports ${t.related_page}`}</small>{t.error && <><br /><small style="color:var(--red)">{t.error}</small></>}</td><td class="muted">{t.keyword}</td>
+    <td><span class="pill">{LBL[t.status]}</span>{t.article_id && <><br /><a href={`/admin/articles/${t.article_id}`}>Open draft</a></>}</td>
+    <td><form method="post" class="acts"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="id" value={t.id} />{['skipped', 'failed'].includes(t.status) && <button class="btn ghost sm" name="action" value="approve">{t.status === 'failed' ? 'Retry' : 'Queue it'}</button>}{t.status !== 'generating' && <button class="btn ghost sm" name="action" value="remove">Remove</button>}</form></td></tr>)}
+  </tbody></table></div>
+  <form class="f" method="post" style="margin-top:14px"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="add" />
+   <div class="row"><div class="fld"><label>New topic</label><input name="topic" placeholder="e.g. Kapikachu with milk: the traditional Kerala way" required /></div><div class="fld"><label>Keyword</label><input name="keyword" placeholder="kapikachu with milk" /></div>
+   <div class="fld"><label>Category</label><select name="category">{CATEGORIES.map((c) => <option>{c}</option>)}</select></div><div class="fld"><label>Supports page</label><select name="related_page"><option value="">Any</option>{pages.map((p) => <option value={'/' + p.slug}>{p.title}</option>)}</select></div></div>
+   <div><button class="btn ghost sm">Add to queue</button></div></form>
+ </section>
+ {has(s, 'settings.edit') && <section class="card"><h2>Settings</h2><form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="settings" />
+  <div class="acts"><label class="chk"><input type="checkbox" name="enabled" checked={st.ai_blog.enabled} />Write drafts automatically from the queue</label>
+   <label class="chk"><input type="checkbox" name="auto_publish" checked={st.ai_blog.auto_publish} />Auto-schedule clean drafts 48 hours ahead (an editor can stop them)</label></div>
+  <div class="row"><div class="fld"><label>Drafts per week</label><input name="per_week" type="number" min="0" max="7" value={st.ai_blog.per_week} /></div><div class="fld"><label>Words per article</label><input name="words" type="number" min="500" max="2500" step="100" value={st.ai_blog.words} /></div><div class="fld"><label>Model</label><input value={st.ai_blog.model} disabled /></div></div>
+  <div class="fld"><label>Voice and style notes</label><textarea name="voice" rows="4">{st.ai_blog.voice}</textarea></div>
+  <div><button class="btn sm">Save settings</button></div></form></section>}
+</Admin>

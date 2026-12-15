@@ -1,0 +1,51 @@
+---
+import Site from '../../layouts/Site.astro';
+import Icon from '../../components/Icon.astro';
+import Img from '../../components/Img.astro';
+import Block from '../../components/Block.astro';
+import { getArticle, getArticles } from '../../lib/content';
+import { img } from '../../lib/media';
+import { md, mdText } from '../../lib/md';
+import { prepare } from '../../lib/site';
+import { cachePublic, noStore } from '../../lib/cache';
+import { getSession, can } from '../../lib/auth';
+import { siteUrl } from '../../lib/env';
+import { fmtDate } from '../../lib/util';
+import { articleLd, breadcrumbLd, faqLd } from '../../lib/seo';
+
+const slug = String(Astro.params.slug || '').toLowerCase();
+if (!/^[a-z0-9-]{1,120}$/.test(slug)) return Astro.rewrite('/404');
+let preview = false;
+if (Astro.url.searchParams.has('preview')) { const sess = await getSession(Astro.cookies); preview = !!sess && can(sess.user.role, 'content.edit'); }
+const a = await getArticle(slug, { preview });
+if (!a) return Astro.rewrite('/404');
+preview ? noStore(Astro.response.headers) : cachePublic(Astro.response.headers, ['article:' + slug, 'articles']);
+const s = await prepare(Astro);
+const cover = await img(a.cover_media_id || a.cover || 'seeds');
+const url = `${siteUrl()}/learn/${a.slug}`;
+const crumbs: [string, string][] = [['Home', '/'], ['Articles', '/learn'], [a.title, `/learn/${a.slug}`]];
+const faqs = (a.faqs || []).filter((f) => f.q && f.a);
+const ld: unknown[] = [articleLd(a, url, cover?.src), breadcrumbLd(crumbs)];
+const fq = faqLd([{ type: 'faq', items: faqs }]); if (fq) ld.push(fq);
+const more = (await getArticles({ limit: 4 })).filter((x) => x.slug !== a.slug).slice(0, 3);
+const words = mdText(a.body_md).split(' ').length;
+---
+<Site title={a.seo?.title || `${a.title} | Naikurana`} description={a.seo?.description || a.excerpt} ogImage={cover?.src} ogType="article" jsonld={ld} robots={preview ? 'noindex, nofollow' : undefined}>
+ <article>
+  <header class="phero plain" style="padding-bottom:0;background:#fff"><div class="wrap"><div class="art-h">
+   <nav class="crumbs" aria-label="Breadcrumb"><ol>{crumbs.map(([l, u], i) => <li>{i < crumbs.length - 1 ? <a href={u}>{l}</a> : <span aria-current="page">{l}</span>}</li>)}</ol></nav>
+   <p class="eyebrow"><Icon name="leaf" />{a.category}</p>
+   <h1>{a.title}</h1>
+   <p class="lead">{a.excerpt}</p>
+   <p class="byline"><span>By {a.author}</span>{a.reviewed_by && <span>Reviewed by {a.reviewed_by}</span>}{a.published_at && <span>{fmtDate(a.published_at)}</span>}<span>{Math.max(2, Math.round(words / 200))} min read</span></p>
+  </div></div>
+  {cover && <div class="art-cover wrap" style="padding:0"><Img img={cover} eager sizes="(min-width:1000px) 1000px, 100vw" alt={cover.alt || ''} /></div>}
+  </header>
+  <div class="blk"><div class="wrap"><div class="art-b prose" set:html={md(a.body_md, Astro.locals.linkCtx, 'a-')} /></div></div>
+  {faqs.length > 0 && <Block b={{ type: 'faq', heading: 'Questions', items: faqs }} s={s} idx={90} />}
+  {(a.sources || []).length > 0 && <Block b={{ type: 'sources', items: a.sources }} s={s} />}
+  <div class="blk"><div class="wrap narrow"><p class="foot">{s.site.disclaimer}</p></div></div>
+ </article>
+ <Block b={{ type: 'cta_band', heading: 'Try Naikurana from our farm', text: 'Start with the 15-day pack, or take the 3-month course.', primary: { label: 'Shop now', url: '/shop/naikurana' }, secondary: { label: 'Ask on WhatsApp', url: 'wa:BLOG' } }} s={s} />
+ {more.length > 0 && <Block b={{ type: 'related', heading: 'More to read', items: [...(a.related_page ? [{ title: 'Related guide', text: 'Read the full page on this topic.', url: a.related_page }] : []), ...more.map((m) => ({ title: m.title, text: m.excerpt, url: `/learn/${m.slug}` }))].slice(0, 3) }} s={s} />}
+</Site>

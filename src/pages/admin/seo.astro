@@ -1,0 +1,54 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { guard, postForm, f, done, actor, ip } from '../../lib/admin';
+import { requireDb } from '../../lib/db';
+import { audit } from '../../lib/audit';
+import { seoAudit } from '../../lib/seoaudit';
+import { indexNow } from '../../lib/publish';
+import { getSettings } from '../../lib/settings';
+import { isProd, siteUrl, env } from '../../lib/env';
+const s = guard(Astro, 'seo.edit'); if (s instanceof Response) return s;
+const sql = requireDb();
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd && f(fd, 'action') === 'indexnow') {
+  const pages = await sql<any[]>`select slug from pages where status = 'published' and coalesce(seo->>'robots','') = ''`;
+  const arts = await sql<any[]>`select slug from articles where status = 'published'`;
+  const r = await indexNow([...pages.map((p) => (p.slug ? '/' + p.slug : '/')), ...arts.map((a) => '/learn/' + a.slug)]);
+  await audit(actor(s), 'indexnow_all', 'seo', null, undefined, r, ip(Astro));
+  return done(Astro, '/admin/seo', (r as any).skipped ? 'IndexNow is not set up yet (add a key in Settings → Analytics, live site only).' : (r as any).ok ? 'All pages sent to Bing and other IndexNow search engines.' : 'IndexNow did not accept the list. Check the key.', (r as any).ok ? 'ok' : 'err');
+}
+const { issues, score, counts } = await seoAudit();
+const st = await getSettings();
+const indexing = isProd() || env('ALLOW_INDEXING') === '1';
+const days = 28;
+const search = await sql<any[]>`select source, count(*)::int n from events where type = 'pageview' and at > now() - make_interval(days => ${days}) and source in ('google','bing','duckduckgo','yahoo','chatgpt','perplexity','gemini','copilot') group by source order by n desc`;
+const land = await sql<any[]>`select path, count(*)::int n from events where type = 'pageview' and at > now() - make_interval(days => ${days}) and source in ('google','bing','duckduckgo','yahoo') group by path order by n desc limit 15`;
+const kws = await sql<any[]>`select '/' || slug as path, title, seo->>'keyword' kw from pages where status = 'published' and coalesce(seo->>'keyword','') <> '' union all select '/learn/' || slug, title, target_keyword from articles where status = 'published' and coalesce(target_keyword,'') <> '' order by 1`;
+const base = siteUrl();
+---
+<Admin title="SEO health">
+ <div class="kpis">
+  <div class="kpi"><small>Health score</small><b style={`color:${score >= 85 ? '#1e6b33' : score >= 65 ? 'var(--amber)' : 'var(--red)'}`}>{score}/100</b></div>
+  <div class="kpi"><small>Live pages / articles</small><b>{counts.pages} / {counts.articles}</b></div>
+  <div class="kpi"><small>Visits from search ({days} days)</small><b>{search.reduce((a, x) => a + x.n, 0)}</b></div>
+  <div class="kpi"><small>Search engines can index</small><b>{indexing ? 'Yes' : 'No (preview site)'}</b></div>
+ </div>
+ <section class="card"><h2>Set-up checklist</h2><ul class="issues">
+  <li class={indexing ? '' : 'warn'}>{indexing ? '✓ The live site allows search engines.' : 'This is not the live site, so robots.txt blocks search engines (on purpose).'}</li>
+  <li class={st.analytics.gsc_verification ? '' : 'bad'}>{st.analytics.gsc_verification ? '✓ Google Search Console verification code is set.' : <>Google Search Console not verified. Add the code in <a href="/admin/settings#analytics">Settings → Analytics</a>, then submit <code>{base}/sitemap.xml</code>.</>}</li>
+  <li class={st.analytics.bing_verification ? '' : 'warn'}>{st.analytics.bing_verification ? '✓ Bing Webmaster Tools verification code is set.' : 'Bing Webmaster Tools not verified (Bing also feeds ChatGPT search and Copilot).'}</li>
+  <li class={st.analytics.indexnow_key ? '' : 'warn'}>{st.analytics.indexnow_key ? '✓ IndexNow key set: new pages are sent to Bing the moment you publish.' : 'IndexNow key not set. Add any 32-character random text in Settings → Analytics.'}</li>
+  <li>Sitemaps: <a href="/sitemap.xml" target="_blank">sitemap.xml</a> · Product feed for Google Merchant Center: <a href="/feeds/google-merchant.xml" target="_blank">google-merchant.xml</a> · AI summary: <a href="/llms.txt" target="_blank">llms.txt</a></li>
+ </ul>
+ <form method="post" style="margin-top:10px"><input type="hidden" name="_csrf" value={s.csrf} /><button class="btn ghost sm" name="action" value="indexnow">Send every page to IndexNow now</button></form></section>
+ <section class="card"><h2>Things to fix ({issues.length})</h2>{issues.length === 0 ? <p>Nothing to fix. Well done.</p> :
+  <div class="tw"><table class="t"><thead><tr><th></th><th>Page</th><th>Issue</th><th></th></tr></thead><tbody>
+   {issues.sort((a, b) => (a.level === b.level ? 0 : a.level === 'bad' ? -1 : 1)).map((i) => <tr><td><span class="pill" style={i.level === 'bad' ? 'background:#fde8e6;color:var(--red)' : 'background:#fff4dc;color:var(--amber)'}>{i.level === 'bad' ? 'Fix' : 'Improve'}</span></td><td><b>{i.title}</b><br /><small class="muted">{i.path}</small></td><td>{i.msg}</td><td><a class="btn ghost sm" href={i.edit}>Edit</a></td></tr>)}
+  </tbody></table></div>}</section>
+ <div class="row" style="align-items:start">
+  <section class="card"><h2>Visits from search and AI ({days} days)</h2>{search.length === 0 ? <p class="muted">No search visits recorded yet.</p> : <table class="t"><tbody>{search.map((x) => <tr><td>{x.source}</td><td class="right">{x.n}</td></tr>)}</tbody></table>}
+   <h2 style="margin-top:16px">Top pages from search</h2>{land.length === 0 ? <p class="muted">None yet.</p> : <table class="t"><tbody>{land.map((x) => <tr><td><code>{x.path}</code></td><td class="right">{x.n}</td></tr>)}</tbody></table>}
+   <p class="muted">Exact search words and Google positions come from Google Search Console (free). Check it every Monday, as in the SEO plan.</p></section>
+  <section class="card"><h2>Keyword map</h2><p class="muted">One main keyword per page avoids pages competing with each other.</p><table class="t"><tbody>{kws.map((k) => <tr><td><b>{k.kw}</b></td><td><small class="muted">{k.path}</small></td></tr>)}</tbody></table></section>
+ </div>
+</Admin>

@@ -1,0 +1,146 @@
+---
+import '../styles/site.css';
+import Icon from '../components/Icon.astro';
+import { prepare, NAV } from '../lib/site';
+import { getAnnouncements } from '../lib/content';
+import { waLink } from '../lib/util';
+import { siteUrl } from '../lib/env';
+
+interface Props {
+  title: string; description?: string; canonical?: string | null; robots?: string; ogImage?: string; ogType?: string;
+  jsonld?: unknown[]; bodyClass?: string; home?: boolean; landing?: boolean; preload?: { href: string; srcset?: string; media?: string }[];
+  waCode?: string; hideBar?: boolean;
+}
+const p = Astro.props;
+const s = await prepare(Astro);
+const base = siteUrl();
+const path = Astro.url.pathname;
+const canonical = p.canonical === null ? null : p.canonical || base + (path === '/' ? '/' : path);
+const og = p.ogImage ? (p.ogImage.startsWith('http') ? p.ogImage : base + p.ogImage) : base + '/img/box-800.webp';
+const ann = p.landing ? [] : await getAnnouncements();
+const wa = waLink(s.site.whatsapp, p.waCode || 'WEB');
+const socials = Object.entries(s.social).filter(([, v]) => (v as { url?: string }).url) as [string, { url: string; header: boolean; footer: boolean }][];
+const brandIcon = (k: string) => (['youtube', 'instagram', 'facebook'].includes(k) ? k : null);
+const hideChat = (s.chat.hide_on || '').split(',').map((x: string) => x.trim()).filter(Boolean).some((x: string) => path.startsWith(x));
+const org = {
+  '@type': 'Organization', '@id': base + '/#org', name: s.site.brand_full, url: base + '/', logo: base + '/img/logo-green-300.webp',
+  telephone: s.site.phone_e164, email: s.site.email,
+  address: { '@type': 'PostalAddress', streetAddress: 'Mini Industrial Estate, Peruvalathuparamba', addressLocality: s.site.locality, addressRegion: s.site.region, postalCode: s.site.postal_code, addressCountry: 'IN' },
+  sameAs: socials.map(([, v]) => v.url),
+};
+const graph = [{ '@context': 'https://schema.org', '@graph': [org, { '@type': 'WebSite', '@id': base + '/#web', url: base + '/', name: s.site.brand, alternateName: s.site.spellings.split(',').map((x: string) => x.trim()), publisher: { '@id': base + '/#org' }, inLanguage: 'en-IN' }, ...(p.jsonld || [])] }];
+const ga = s.analytics.ga4_id && /^G-[A-Z0-9]+$/.test(s.analytics.ga4_id) ? s.analytics.ga4_id : '';
+const year = new Date().getFullYear();
+---
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>{p.title}</title>
+{p.description && <meta name="description" content={p.description} />}
+{canonical && <link rel="canonical" href={canonical} />}
+<meta name="robots" content={p.robots || 'index, follow, max-image-preview:large'} />
+<meta name="theme-color" content="#173f2e" />
+<meta property="og:site_name" content={s.site.brand} />
+<meta property="og:type" content={p.ogType || 'website'} />
+<meta property="og:title" content={p.title} />
+{p.description && <meta property="og:description" content={p.description} />}
+<meta property="og:image" content={og} />
+{canonical && <meta property="og:url" content={canonical} />}
+<meta property="og:locale" content="en_IN" />
+<meta name="twitter:card" content="summary_large_image" />
+{s.analytics.gsc_verification && <meta name="google-site-verification" content={s.analytics.gsc_verification} />}
+{s.analytics.bing_verification && <meta name="msvalidate.01" content={s.analytics.bing_verification} />}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="alternate" type="application/rss+xml" title="Naikurana articles" href="/learn/rss.xml" />
+<link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin />
+{(p.preload || []).map((x) => <link rel="preload" as="image" href={x.href} imagesrcset={x.srcset} imagesizes={x.srcset ? '100vw' : undefined} media={x.media} fetchpriority="high" />)}
+<slot name="head" />
+<script type="application/ld+json" set:html={JSON.stringify(graph).replace(/</g, '\\u003c')} />
+<script is:inline>document.documentElement.classList.add('js')</script>
+<script src="/js/site.js" defer></script>
+{ga && <script async src={`https://www.googletagmanager.com/gtag/js?id=${ga}`}></script>}
+{ga && <script is:inline define:vars={{ ga }}>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config',ga,{anonymize_ip:true})</script>}
+</head>
+<body class:list={[p.bodyClass, !p.home && 'inner']} data-wa={s.site.whatsapp}>
+<a class="skip" href="#main">Skip to content</a>
+{ann.length > 0 && (
+  <div class="ann" role="region" aria-label="Announcements"><div class="wrap">
+    {ann.map((a, i) => <a class={i === 0 ? 'on' : undefined} href={a.link || '#'} tabindex={i === 0 ? undefined : '-1'}>{a.text}</a>)}
+  </div></div>
+)}
+{p.landing ? (
+  <header class="hd lp" id="hd"><div class="wrap">
+    <a class="logo" href="/" aria-label={`${s.site.brand_full}, home`}><img src="/img/logo-green-300.webp" alt={s.site.brand_full} width="300" height="69" /></a>
+    <div class="hd-r"><a class="btn b-wa" href={wa} target="_blank" rel="noopener" data-ev="wa_click"><Icon brand name="whatsapp" />WhatsApp</a></div>
+  </div></header>
+) : (
+<header class="hd" id="hd">
+ <div class="wrap">
+  <a class="logo" href="/" aria-label={`${s.site.brand_full}, home`}><img src="/img/logo-green-300.webp" alt={s.site.brand_full} width="300" height="69" /></a>
+  <nav class="nav" aria-label="Main">
+   <ul>
+    <li><button class="tl" type="button" aria-haspopup="true">Benefits<Icon name="i-chevron-down" /></button>
+     <div class="dd mega">
+      <div><p class="gh">For men</p>{NAV.benefits.men.map(([t, u]) => <a href={u}>{t}</a>)}</div>
+      <div><p class="gh">For everyone</p>{NAV.benefits.all.map(([t, u]) => <a href={u}>{t}</a>)}<a class="all" href="/benefits">All benefits</a></div>
+     </div></li>
+    <li><a class="tl" href="/how-to-use">How to take</a></li>
+    <li><a class="tl" href="/consult">Ask a doctor</a></li>
+    <li><button class="tl" type="button" aria-haspopup="true">Our story<Icon name="i-chevron-down" /></button>
+     <div class="dd">{NAV.story.map(([t, u]) => <a href={u}>{t}</a>)}</div></li>
+    <li><button class="tl" type="button" aria-haspopup="true">Learn<Icon name="i-chevron-down" /></button>
+     <div class="dd">{NAV.learn.map(([t, u]) => <a href={u}>{t}</a>)}</div></li>
+    <li><a class="tl" href="/contact">Contact</a></li>
+   </ul>
+  </nav>
+  <div class="hd-r">
+   {socials.filter(([k, v]) => v.header && brandIcon(k)).length > 0 && <div class="soc">{socials.filter(([k, v]) => v.header && brandIcon(k)).map(([k, v]) => <a href={v.url} target="_blank" rel="noopener me" aria-label={`Naikurana on ${k}`}><Icon brand name={k} /></a>)}</div>}
+   <a class="cart" href="/cart" aria-label="Cart"><Icon name="i-shopping-bag" /><b id="cc">0</b></a>
+   <a class="btn b-main" href={p.home ? '#shop' : '/shop/naikurana'}>Shop now</a>
+   <button class="mb" id="mb" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Open menu"><Icon name="i-menu" /></button>
+  </div>
+ </div>
+ <nav class="mnav" id="mnav" aria-label="Mobile"><div class="wrap">
+  <a class="btn b-main" href="/shop/naikurana">Shop now</a>
+  <details><summary>Benefits<Icon name="i-chevron-down" /></summary>{[...NAV.benefits.men, ...NAV.benefits.all].map(([t, u]) => <a href={u}>{t}</a>)}<a href="/benefits">All benefits</a></details>
+  <a class="row" href="/how-to-use">How to take</a>
+  <a class="row" href="/consult">Ask a doctor</a>
+  <details><summary>Our story<Icon name="i-chevron-down" /></summary>{NAV.story.map(([t, u]) => <a href={u}>{t}</a>)}</details>
+  <details><summary>Learn<Icon name="i-chevron-down" /></summary>{NAV.learn.map(([t, u]) => <a href={u}>{t}</a>)}</details>
+  <a class="row" href="/contact">Contact</a>
+  <a class="row" href="/track">Track your order</a>
+ </div></nav>
+</header>
+)}
+
+<main id="main"><slot /></main>
+
+<footer class="ft-wrap">
+ <div class="wrap">
+  {!p.landing && (
+  <div class="fgrid">
+   <div class="fbrand"><img src="/img/logo-white-300.webp" width="300" height="69" loading="lazy" alt={s.site.brand_full} /><p>Naikurana™ by {s.site.legal_entity}. {s.site.descriptor}</p>
+    {socials.filter(([, v]) => v.footer && true).length > 0 && <div class="soc">{socials.filter(([k, v]) => v.footer && brandIcon(k)).map(([k, v]) => <a href={v.url} target="_blank" rel="noopener me" aria-label={k}><Icon brand name={k} /></a>)}</div>}</div>
+   <div><h3>Benefits</h3><ul><li><a href="/benefits">Whole family</a></li>{[...NAV.benefits.men, ...NAV.benefits.all.slice(0, 4)].map(([t, u]) => <li><a href={u}>{t}</a></li>)}</ul></div>
+   <div><h3>Shop</h3><ul><li><a href="/shop/naikurana">Naikurana</a></li><li><a href="/shop/compare-packs">Compare packs</a></li><li><a href="/gift">Gift a pack</a></li><li><a href="/track">Track order</a></li><li><a href="/international">Order from abroad</a></li></ul></div>
+   <div><h3>About and help</h3><ul>{NAV.story.slice(0, 4).map(([t, u]) => <li><a href={u}>{t}</a></li>)}<li><a href="/consult">Ask a doctor</a></li><li><a href="/how-to-use">How to take</a></li><li><a href="/faq">FAQ</a></li><li><a href="/learn">Articles</a></li><li><a href="/contact">Contact</a></li></ul></div>
+   <div><h3>Grow</h3><ul><li><a href="/how-to-grow-naikurana">How to grow Naikurana</a></li></ul></div>
+  </div>
+  )}
+  <div class="legal">
+   <p>© {year} {s.site.legal_entity}, {s.site.address} · Customer care <a href={`tel:${s.site.phone_e164}`}>{s.site.phone_display}</a> · FSSAI Lic. No. {s.site.fssai}</p>
+   <p>{s.site.disclaimer}</p>
+   <p><a href="/policies/shipping">Shipping</a> · <a href="/policies/refunds">Refunds and cancellations</a> · <a href="/policies/privacy">Privacy</a> · <a href="/policies/terms">Terms</a> · <a href="/contact">Contact</a> · <a href="/sitemap">Sitemap</a></p>
+  </div>
+ </div>
+</footer>
+
+{!p.hideBar && <div class="mbar" id="mbar"><p><b>Naikurana</b>from ₹700</p><a class="btn b-main" href={p.home ? '#shop' : '/shop/naikurana'}>Shop now</a><a class="wa" href={wa} target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp" data-ev="wa_click"><Icon brand name="whatsapp" /></a></div>}
+{!hideChat && <a class="chat" href={wa} target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp" data-ev="wa_click"><Icon brand name="whatsapp" /></a>}
+<slot name="end" />
+<div class="toast" id="toast" role="status"></div>
+</body>
+</html>

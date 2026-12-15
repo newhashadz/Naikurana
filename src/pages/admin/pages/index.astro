@@ -1,0 +1,47 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { guard, has, postForm, f, done, actor, ip } from '../../../lib/admin';
+import { requireDb } from '../../../lib/db';
+import { audit } from '../../../lib/audit';
+import { fmtDateTime, slugify } from '../../../lib/util';
+import { TEMPLATES } from '../../../data/blocks.js';
+const s = guard(Astro, 'content.edit'); if (s instanceof Response) return s;
+const sql = requireDb();
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd && f(fd, 'action') === 'new') {
+  const title = f(fd, 'title', 120);
+  const parent = f(fd, 'parent', 40).replace(/^\/|\/$/g, '');
+  const slug = [parent, slugify(f(fd, 'slug', 80) || title)].filter(Boolean).join('/');
+  const template = TEMPLATES.includes(f(fd, 'template')) ? f(fd, 'template') : 'info';
+  if (!title || !slug) return done(Astro, '/admin/pages', 'Give the page a title.', 'err');
+  const [ex] = await sql`select 1 from pages where slug = ${slug}`;
+  if (ex) return done(Astro, '/admin/pages', `A page at /${slug} already exists.`, 'err');
+  const blocks = template === 'legal' ? [{ type: 'page_hero', h1: title }, { type: 'legal', effective: '', body: '' }] : [{ type: 'page_hero', h1: title, intro: '' }, { type: 'quick_answer', text: '' }, { type: 'richtext', heading: '', body: '' }, { type: 'faq', heading: 'Questions people ask', items: [] }, { type: 'cta_band' }];
+  const [p] = await sql<any[]>`insert into pages (slug, template, title, blocks, requires_legal_review, updated_by) values (${slug}, ${template}, ${title}, ${sql.json(blocks)}, ${template === 'legal' || template === 'benefit'}, ${s.user.email}) returning id`;
+  await audit(actor(s), 'page_create', 'page', p.id, undefined, { slug }, ip(Astro));
+  return Astro.redirect(`/admin/pages/${p.id}?ok=${encodeURIComponent('Page created as a draft.')}`, 303);
+}
+const st = Astro.url.searchParams.get('status') || '';
+const q = (Astro.url.searchParams.get('q') || '').trim().slice(0, 60);
+const rows = await sql<any[]>`select id, slug, title, template, status, requires_legal_review, legal_ok_by, updated_at, updated_by, publish_at from pages
+  where ${['draft', 'in_review', 'published', 'archived'].includes(st) ? sql`status = ${st}` : sql`true`} and ${q ? sql`(title ilike ${'%' + q + '%'} or slug ilike ${'%' + q + '%'})` : sql`true`} order by slug`;
+const counts = await sql<any[]>`select status, count(*)::int n from pages group by status`;
+const cnt = Object.fromEntries(counts.map((c) => [c.status, c.n]));
+const LBL: Record<string, string> = { draft: 'Draft', in_review: 'Waiting for review', published: 'Live', archived: 'Archived' };
+---
+<Admin title="Pages">
+ <form class="filters" method="get"><input name="q" value={q} placeholder="Search pages" />
+  <select name="status"><option value="">All ({rows.length})</option>{Object.entries(LBL).map(([k, v]) => <option value={k} selected={st === k}>{v} ({cnt[k] || 0})</option>)}</select><button class="btn ghost sm">Filter</button></form>
+ <div class="tw"><table class="t"><thead><tr><th>Page</th><th>Address</th><th>Type</th><th>Status</th><th>Last change</th></tr></thead><tbody>
+  {rows.map((p) => <tr><td><a href={`/admin/pages/${p.id}`}><b>{p.title}</b></a>{p.requires_legal_review && !p.legal_ok_by && <><br /><small style="color:var(--amber)">Needs legal OK before publishing</small></>}</td><td><code>/{p.slug}</code></td><td>{p.template}</td>
+   <td><span class={`pill ${p.status}`}>{LBL[p.status]}</span>{p.publish_at && p.status !== 'published' && <><br /><small>Scheduled {fmtDateTime(p.publish_at)}</small></>}</td><td class="nowrap">{fmtDateTime(p.updated_at)}<br /><small class="muted">{(p.updated_by || '').split('@')[0]}</small></td></tr>)}
+ </tbody></table></div>
+ <section class="card" style="margin-top:18px"><h2>New page</h2>
+  <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="new" />
+   <div class="row"><div class="fld"><label>Title</label><input name="title" required maxlength="120" /></div>
+   <div class="fld"><label>Section</label><select name="parent"><option value="">Top level</option>{['benefits', 'how-to-use', 'quality', 'about', 'policies', 'lp', 'learn-hub'].map((x) => <option value={x === 'learn-hub' ? '' : x}>{x}</option>)}</select></div>
+   <div class="fld"><label>Address (optional)</label><input name="slug" placeholder="made from title" /></div>
+   <div class="fld"><label>Type</label><select name="template">{TEMPLATES.filter((t) => t !== 'home').map((t) => <option>{t}</option>)}</select></div></div>
+   <div><button class="btn sm">Create draft</button> <span class="muted">Benefit and legal pages need an owner's legal OK before they can go live.</span></div>
+  </form></section>
+</Admin>

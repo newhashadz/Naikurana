@@ -1,0 +1,103 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { guard, has, postForm, f, done, actor, ip, rupeesToPaise } from '../../../lib/admin';
+import { requireDb } from '../../../lib/db';
+import { rupees, maskPhone, fmtDateTime } from '../../../lib/util';
+import { STATUS_LABEL, ORDER_FLOW, recordStatus } from '../../../lib/orders';
+import { refundPayment } from '../../../lib/razorpay';
+import { audit } from '../../../lib/audit';
+const s = guard(Astro, 'orders.view'); if (s instanceof Response) return s;
+const sql = requireDb();
+const id = String(Astro.params.id);
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return new Response('Not found', { status: 404 });
+const [o] = await sql<any[]>`select * from orders where id = ${id}`;
+if (!o) return new Response('Not found', { status: 404 });
+const back = `/admin/orders/${id}`;
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd) {
+  const act = f(fd, 'action'); const me = actor(s);
+  if (act === 'status') {
+    if (!has(s, 'orders.fulfil') && !has(s, 'orders.refund')) return done(Astro, back, 'Not allowed.', 'err');
+    const to = f(fd, 'to');
+    if (!(ORDER_FLOW[o.status] || []).includes(to) || ['paid', 'refunded', 'partially_refunded', 'payment_processing', 'payment_failed'].includes(to)) return done(Astro, back, `Cannot move from ${STATUS_LABEL[o.status]} to ${STATUS_LABEL[to] || to}.`, 'err');
+    const courier = f(fd, 'courier', 60), tracking = f(fd, 'tracking_no', 60);
+    if (to === 'shipped' && !tracking) return done(Astro, back, 'Add the courier tracking number before marking as shipped.', 'err');
+    const upd = await sql`update orders set status = ${to}, courier = coalesce(${courier || null}, courier), tracking_no = coalesce(${tracking || null}, tracking_no),
+      shipped_at = case when ${to} = 'shipped' then now() else shipped_at end, delivered_at = case when ${to} = 'delivered' then now() else delivered_at end, updated_at = now()
+      where id = ${id} and status = ${o.status} returning id`;
+    if (!upd.length) return done(Astro, back, 'The order changed meanwhile. Please check and try again.', 'err');
+    await recordStatus(sql, id, o.status, to, me.label, f(fd, 'note', 300) || undefined);
+    if (to === 'cancelled') {
+      const items = await sql<any[]>`select variant_id, qty from order_items where order_id = ${id}`;
+      for (const it of items) { await sql`update product_variants set stock = stock + ${it.qty} where id = ${it.variant_id}`; await sql`insert into stock_moves (variant_id, delta, reason, order_id, by_label) values (${it.variant_id}, ${it.qty}, 'cancel', ${id}, ${me.label})`; }
+    }
+    await audit(me, 'order_status', 'order', id, { status: o.status }, { status: to }, ip(Astro));
+    return done(Astro, back, `Marked as ${STATUS_LABEL[to]}.` + (to === 'cancelled' && o.paid_at ? ' Now issue the refund below.' : ''));
+  }
+  if (act === 'notes') { await sql`update orders set staff_notes = ${f(fd, 'notes', 2000)}, courier = ${f(fd, 'courier', 60) || null}, tracking_no = ${f(fd, 'tracking_no', 60) || null} where id = ${id}`; return done(Astro, back, 'Saved.'); }
+  if (act === 'refund') {
+    if (!has(s, 'orders.refund')) return done(Astro, back, 'Only finance or an owner can refund.', 'err');
+    const amt = rupeesToPaise(f(fd, 'amount', 20)); const reason = f(fd, 'reason', 200);
+    const [{ refunded }] = await sql<any[]>`select coalesce(sum(amount_paise),0)::int refunded from refunds where order_id = ${id} and status <> 'failed'`;
+    const left = o.total_paise - refunded;
+    if (!amt || amt <= 0 || amt > left) return done(Astro, back, `Refund must be between ₹1 and ${rupees(left)}.`, 'err');
+    if (!reason) return done(Astro, back, 'Write a short reason for the refund.', 'err');
+    const [p] = await sql<any[]>`select provider_payment_id from payments where order_id = ${id} and status in ('captured','refunded') order by created_at limit 1`;
+    if (!p) return done(Astro, back, 'No captured payment found for this order.', 'err');
+    try {
+      const r = await refundPayment(p.provider_payment_id, amt, { order_no: o.order_no, reason });
+      await sql`insert into refunds (order_id, provider_refund_id, amount_paise, status, reason, requested_by) values (${id}, ${r.id}, ${amt}, ${r.status}, ${reason}, ${me.label})`;
+      const full = refunded + amt >= o.total_paise; const to = full ? 'refunded' : 'partially_refunded';
+      await sql`update orders set status = ${to}, updated_at = now() where id = ${id}`; await recordStatus(sql, id, o.status, to, me.label, reason);
+      await audit(me, 'refund', 'order', id, undefined, { amount: amt, reason, refund: r.id }, ip(Astro));
+      return done(Astro, back, `Refund of ${rupees(amt)} sent to Razorpay (${r.status}). The customer gets it in 5 to 7 working days.`);
+    } catch (e) { return done(Astro, back, 'Razorpay refused the refund: ' + (e as Error).message.slice(0, 160), 'err'); }
+  }
+  if (act === 'reveal' && has(s, 'pii.reveal')) { await audit(me, 'pii_reveal', 'order', id, undefined, undefined, ip(Astro)); return Astro.redirect(back + '?show=1', 303); }
+}
+const items = await sql<any[]>`select * from order_items where order_id = ${id}`;
+const hist = await sql<any[]>`select * from order_status_history where order_id = ${id} order by at`;
+const pays = await sql<any[]>`select * from payments where order_id = ${id} order by created_at`;
+const refs = await sql<any[]>`select * from refunds where order_id = ${id} order by created_at`;
+const show = Astro.url.searchParams.get('show') === '1' && has(s, 'pii.reveal');
+const next = (ORDER_FLOW[o.status] || []).filter((x) => !['paid', 'refunded', 'partially_refunded', 'payment_processing', 'payment_failed', 'pending_payment'].includes(x));
+const refunded = refs.filter((r) => r.status !== 'failed').reduce((a, r) => a + r.amount_paise, 0);
+---
+<Admin title={`Order ${o.order_no}`}>
+ <a slot="actions" class="btn ghost" href="/admin/orders">All orders</a>
+ <div class="grid2 grid21">
+  <div>
+   <section class="card"><h2>Items</h2><div class="tw"><table class="t"><thead><tr><th>Item</th><th>SKU</th><th>Qty</th><th class="right">Price</th><th class="right">Total</th></tr></thead><tbody>
+    {items.map((i) => <tr><td>{i.name}</td><td>{i.sku}</td><td>{i.qty}</td><td class="right">{rupees(i.unit_price_paise)}</td><td class="right">{rupees(i.line_total_paise)}</td></tr>)}
+    <tr><td colspan="4" class="right">Subtotal</td><td class="right">{rupees(o.subtotal_paise)}</td></tr>
+    {o.discount_paise > 0 && <tr><td colspan="4" class="right">Discount ({o.coupon_code})</td><td class="right">−{rupees(o.discount_paise)}</td></tr>}
+    <tr><td colspan="4" class="right">Delivery</td><td class="right">{rupees(o.shipping_paise)}</td></tr>
+    <tr><td colspan="4" class="right"><b>Total</b></td><td class="right"><b>{rupees(o.total_paise)}</b></td></tr>
+   </tbody></table></div><p class="muted">Prices include GST. {o.gstin && <>Business GSTIN: <b>{o.gstin}</b></>}</p></section>
+   <section class="card"><h2>Update status</h2><p>Now: <span class="chip">{STATUS_LABEL[o.status]}</span></p>
+    {next.length > 0 && (has(s, 'orders.fulfil') || has(s, 'orders.refund')) ? <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="status" />
+     <div class="row"><div class="fld"><label>Move to</label><select name="to">{next.map((n) => <option value={n}>{STATUS_LABEL[n]}</option>)}</select></div>
+      <div class="fld"><label>Courier</label><input name="courier" value={o.courier || ''} /></div><div class="fld"><label>Tracking number</label><input name="tracking_no" value={o.tracking_no || ''} /></div></div>
+     <div class="fld"><label>Note (optional)</label><input name="note" /></div><div><button class="btn">Update</button></div></form> : <p class="muted">No further status steps from here.</p>}
+   </section>
+   {has(s, 'orders.refund') && pays.some((p) => p.status === 'captured' || p.status === 'refunded') && o.total_paise - refunded > 0 && <section class="card"><h2>Refund</h2>
+    <form class="f" method="post" data-confirm="Send this refund through Razorpay now?"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="refund" />
+     <div class="row"><div class="fld"><label>Amount (₹)</label><input name="amount" value={String((o.total_paise - refunded) / 100)} inputmode="decimal" /></div><div class="fld"><label>Reason</label><input name="reason" required placeholder="e.g. damaged in transit" /></div></div>
+     <div><button class="btn red">Refund via Razorpay</button></div></form></section>}
+   <section class="card"><h2>History</h2><div class="tw"><table class="t"><tbody>{hist.map((h) => <tr><td class="nowrap">{fmtDateTime(h.at)}</td><td>{STATUS_LABEL[h.to_status] || h.to_status}</td><td class="muted">{h.actor}{h.note && ` · ${h.note}`}</td></tr>)}</tbody></table></div></section>
+  </div>
+  <div>
+   <section class="card"><h2>Customer</h2>
+    <p><b>{o.contact_name}</b><br />{show ? o.contact_phone : maskPhone(o.contact_phone)}<br />{show ? o.contact_email : o.contact_email.replace(/^(.).*(@.*)$/, '$1•••$2')}</p>
+    <p style="margin-top:10px">{show ? <>{o.ship_line1}<br />{o.ship_line2 && <>{o.ship_line2}<br /></>}</> : <span class="muted">Address hidden · </span>}{o.ship_city}, {o.ship_state} {o.ship_pincode}</p>
+    {!show && has(s, 'pii.reveal') && <form method="post" style="margin-top:10px"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="reveal" /><button class="btn ghost sm">Show full details (logged)</button></form>}
+    {show && <p style="margin-top:10px"><a class="btn sm" href={`https://wa.me/${o.contact_phone.replace(/\D/g, '')}`} target="_blank" rel="noopener">WhatsApp customer</a></p>}
+    {o.gift_note && <p class="warn" style="margin-top:10px">Gift note: {o.gift_note}</p>}
+   </section>
+   <section class="card"><h2>Payments</h2>{pays.map((p) => <p class="muted">{p.provider_payment_id} · {rupees(p.amount_paise)} · <span class="chip">{p.status}</span> {p.method}{p.fee_paise != null && ` · fee ${rupees(p.fee_paise)}`}</p>)}{!pays.length && <p class="muted">No payment yet.</p>}
+    {refs.map((r) => <p class="muted">Refund {rupees(r.amount_paise)} · {r.status} · {r.reason}</p>)}
+    <p class="muted">Razorpay order: {o.razorpay_order_id || '–'}<br />Source: {o.source} {o.utm?.campaign && `· ${o.utm.campaign}`}</p></section>
+   <section class="card"><h2>Staff notes</h2><form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="notes" /><textarea name="notes">{o.staff_notes || ''}</textarea><input type="hidden" name="courier" value={o.courier || ''} /><input type="hidden" name="tracking_no" value={o.tracking_no || ''} /><button class="btn ghost sm">Save notes</button></form></section>
+  </div>
+ </div>
+</Admin>

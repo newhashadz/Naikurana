@@ -1,0 +1,53 @@
+---
+import Site from '../../layouts/Site.astro';
+import Icon from '../../components/Icon.astro';
+import { db } from '../../lib/db';
+import { noStore } from '../../lib/cache';
+import { prepare } from '../../lib/site';
+import { freeSlots } from '../../lib/consult';
+import { waLink, rupees } from '../../lib/util';
+noStore(Astro.response.headers);
+const s = await prepare(Astro);
+const sql = db();
+const days = sql && s.consult.enabled ? await freeSlots(sql, s.consult.days_ahead, s.consult.min_notice_hours).catch(() => new Map()) : new Map();
+const dayLabel = (k: string) => new Date(k + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+---
+<Site title="Book a doctor call · ₹100 | Naikurana" description="Book a private call with our Ayurvedic doctor. ₹100, credited back to your first Naikurana order." robots="noindex, follow" hideBar>
+ <section class="phero plain"><div class="wrap grid"><div>
+  <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/consult">Ask a doctor</a></li><li><span aria-current="page">Book</span></li></ol></nav>
+  <p class="eyebrow"><Icon name="stethoscope" />Ask a doctor · {rupees(s.consult.fee_paise)}</p><h1>Book your private call</h1><p class="lead">{s.consult.credit_note}</p></div></div></section>
+ <section class="blk"><div class="wrap">
+  {days.size === 0 ? (
+   <div class="callout important narrow"><Icon name="calendar" /><div><h3>No online slots right now</h3><p>Message us on WhatsApp and we will fix a time with the doctor for you.</p><p style="margin-top:10px"><a class="btn b-wa" href={waLink(s.site.whatsapp, 'DOC')} target="_blank" rel="noopener"><Icon brand name="whatsapp" />Book on WhatsApp</a></p></div></div>
+  ) : (
+  <form class="co" id="bk" novalidate>
+   <div class="form card-box">
+    <h2 style="font-size:22px">1. Choose a day and time (India time)</h2>
+    <div class="days" role="radiogroup" aria-label="Day" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:6px">
+     {[...days.keys()].map((k, i) => <label class="pill"><input type="radio" name="day" value={k} checked={i === 0} /><span>{dayLabel(k)}</span></label>)}
+    </div>
+    {[...days.entries()].map(([k, slots], i) => (
+     <div class="slots" data-day={k} hidden={i !== 0} role="radiogroup" aria-label={`Times on ${dayLabel(k)}`}>
+      {slots.map((sl: any) => <label class="pill"><input type="radio" name="slot" value={sl.start} /><span>{sl.label}</span></label>)}
+     </div>
+    ))}
+    <h2 style="font-size:22px;margin-top:10px">2. How should the doctor call you?</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">{[['phone', 'Phone call'], ['whatsapp', 'WhatsApp call'], ['video', 'Video call']].map(([v, l], i) => <label class="pill"><input type="radio" name="mode" value={v} checked={i === 0} /><span>{l}</span></label>)}</div>
+    <h2 style="font-size:22px;margin-top:10px">3. Your details</h2>
+    <div class="row2"><div class="field"><label for="bn">Your name</label><input id="bn" name="name" autocomplete="name" required maxlength="80" /></div>
+     <div class="field"><label for="bp">Mobile / WhatsApp</label><input id="bp" name="phone" inputmode="tel" autocomplete="tel" required maxlength="15" /></div></div>
+    <div class="field"><label for="be">Email (optional)</label><input id="be" name="email" type="email" autocomplete="email" maxlength="120" /></div>
+    <div class="field"><label for="bt">What would you like to ask? (only the doctor sees this)</label><textarea id="bt" name="topic" required maxlength="600"></textarea></div>
+    <label class="chk"><input type="checkbox" id="bc" required /><span>I understand this call is guidance on diet, lifestyle and how to take Naikurana, and is not an emergency service. I agree to the <a class="lnk-u" href="/policies/privacy">privacy policy</a>.</span></label>
+   </div>
+   <aside class="sum"><h2 style="font-size:22px;margin-bottom:12px">Your booking</h2><p id="bs" class="foot">Choose a time.</p>
+    <dl><dt>Consultation fee</dt><dd>{rupees(s.consult.fee_paise)}</dd><dt class="tot">You pay</dt><dd class="tot">{rupees(s.consult.fee_paise)}</dd></dl>
+    <p class="foot">{s.consult.credit_note}</p>
+    <p class="msg err" id="be2" role="alert" hidden></p>
+    <button class="btn b-main" type="submit" id="bb" style="width:100%;margin-top:14px"><Icon name="lock" />Pay {rupees(s.consult.fee_paise)} and book</button></aside>
+  </form>
+  )}
+ </div></section>
+ <style>.pill{position:relative;cursor:pointer}.pill input{position:absolute;opacity:0}.pill span{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:600;white-space:nowrap}.pill input:checked+span{border-color:var(--leaf);background:#f2f8ef;box-shadow:inset 0 0 0 1px var(--leaf)}.pill input:focus-visible+span{outline:3px solid var(--pod)}.slots{display:flex;flex-wrap:wrap;gap:8px}</style>
+ <script is:inline src="/js/consult.js" defer></script>
+</Site>

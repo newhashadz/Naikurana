@@ -1,0 +1,89 @@
+import { defineMiddleware } from 'astro:middleware';
+import { safeRead, db } from './lib/db';
+import { getSession, needsMfaStep, mustEnrollMfa, can } from './lib/auth';
+import { isProd } from './lib/env';
+
+// Security headers for every response (CSP allows only our own scripts plus Razorpay Checkout and YouTube embeds).
+function securityHeaders(h: Headers, admin: boolean) {
+  const csp = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://*.razorpay.com https://i.ytimg.com https://www.google-analytics.com",
+    "font-src 'self'",
+    "media-src 'self'",
+    "connect-src 'self' https://*.razorpay.com https://lumberjack.razorpay.com https://www.google-analytics.com https://*.analytics.google.com",
+    "frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.youtube-nocookie.com https://www.google.com",
+    "object-src 'none'", "base-uri 'self'", "form-action 'self'", admin ? "frame-ancestors 'none'" : "frame-ancestors 'self'",
+    'upgrade-insecure-requests',
+  ].join('; ');
+  h.set('Content-Security-Policy', csp);
+  h.set('X-Content-Type-Options', 'nosniff');
+  h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  h.set('X-Frame-Options', admin ? 'DENY' : 'SAMEORIGIN');
+  h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com")');
+  h.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  if (isProd()) h.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
+  if (admin) { h.set('X-Robots-Tag', 'noindex, nofollow'); h.set('Cache-Control', 'private, no-store'); h.set('Netlify-CDN-Cache-Control', 'no-store'); }
+}
+
+let redirectCache: { at: number; map: Map<string, { to: string; code: number }> } | null = null;
+async function redirects() {
+  if (redirectCache && Date.now() - redirectCache.at < 60_000) return redirectCache.map;
+  const rows = await safeRead((sql) => sql<{ from_path: string; to_path: string; code: number }[]>`select from_path, to_path, code from redirects where active`, []);
+  redirectCache = { at: Date.now(), map: new Map(rows.map((r) => [r.from_path.toLowerCase(), { to: r.to_path, code: r.code }] as [string, { to: string; code: number }])) };
+  return redirectCache.map;
+}
+export const clearRedirectCache = () => { redirectCache = null; };
+
+const ADMIN_OPEN = ['/admin/login', '/admin/logout'];
+const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+export const onRequest = defineMiddleware(async (ctx, next) => {
+  const url = ctx.url;
+  const path = url.pathname;
+  const isAdmin = path === '/admin' || path.startsWith('/admin/') || path.startsWith('/api/admin/');
+
+  // Same-origin check for every unsafe request except signed webhooks/cron (they carry their own HMAC/secret).
+  if (UNSAFE.has(ctx.request.method) && !path.startsWith('/api/webhooks/') && !path.startsWith('/api/cron/')) {
+    const origin = ctx.request.headers.get('origin');
+    const host = ctx.request.headers.get('x-forwarded-host') || ctx.request.headers.get('host');
+    if (origin && host && new URL(origin).host !== host) return new Response('Cross-site request blocked', { status: 403 });
+  }
+
+  if (!isAdmin && !path.startsWith('/api/') && ctx.request.method === 'GET') {
+    // Normalise: lowercase + no trailing slash (one URL per page for SEO)
+    if (path.length > 1 && (path.endsWith('/') || /[A-Z]/.test(path)) && !/^\/(media|_|order\/|consult\/booking\/)/.test(path)) {
+      return ctx.redirect(path.replace(/\/+$/, '').toLowerCase() + url.search, 301);
+    }
+    const r = (await redirects()).get(path.toLowerCase());
+    if (r) {
+      db() && db()!`update redirects set hits = hits + 1 where from_path = ${path.toLowerCase()}`.catch(() => {});
+      return ctx.redirect(r.to + (r.to.includes('?') ? '' : url.search), r.code as 301);
+    }
+  }
+
+  if (isAdmin) {
+    const s = await getSession(ctx.cookies);
+    ctx.locals.staff = s;
+    if (!ADMIN_OPEN.includes(path)) {
+      if (!s) {
+        if (path.startsWith('/api/admin/')) return new Response(JSON.stringify({ error: 'UNAUTHENTICATED' }), { status: 401, headers: { 'content-type': 'application/json' } });
+        return ctx.redirect('/admin/login?next=' + encodeURIComponent(path), 302);
+      }
+      if (needsMfaStep(s) && path !== '/admin/mfa') return ctx.redirect('/admin/mfa', 302);
+      if (!needsMfaStep(s) && mustEnrollMfa(s) && !['/admin/account', '/admin/mfa'].includes(path)) return ctx.redirect('/admin/account?enroll=1', 302);
+      if (!needsMfaStep(s) && s.user.must_change_password && !['/admin/account', '/admin/mfa', '/admin/logout'].includes(path)) return ctx.redirect('/admin/account', 302);
+      if (s.user.role === 'doctor' && !path.startsWith('/admin/consult') && !['/admin/account', '/admin/mfa', '/admin'].includes(path) && !path.startsWith('/api/admin/consult'))
+        return new Response('Not allowed for your role', { status: 403 });
+      if (path === '/admin' && s.user.role === 'doctor') return ctx.redirect('/admin/consult', 302);
+      if (path === '/admin' && !can(s.user.role, 'dashboard')) return new Response('Not allowed', { status: 403 });
+    }
+  }
+
+  const res = await next();
+  const h = res.headers;
+  securityHeaders(h, isAdmin);
+  if (path.startsWith('/api/') && !h.has('Cache-Control')) { h.set('Cache-Control', 'no-store'); h.set('Netlify-CDN-Cache-Control', 'no-store'); }
+  return res;
+});

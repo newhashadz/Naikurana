@@ -1,0 +1,33 @@
+---
+import Site from '../layouts/Site.astro';
+import Icon from '../components/Icon.astro';
+import { noStore } from '../lib/cache';
+noStore(Astro.response.headers);
+---
+<Site title="Your cart | Naikurana" robots="noindex, follow" hideBar>
+ <section class="blk"><div class="wrap">
+  <h1 style="font-size:clamp(34px,4vw,48px);margin-bottom:24px">Your cart</h1>
+  <div class="co" id="cart" data-state="loading">
+   <div><ul class="cartl" id="lines"><li class="empty" style="display:block">Loading your cart…</li></ul>
+    <p class="foot" style="margin-top:16px"><a class="lnk" href="/shop/naikurana"><Icon name="i-arrow-left" />Keep shopping</a></p></div>
+   <aside class="sum" aria-live="polite">
+    <h2 style="font-size:22px;margin-bottom:14px">Order summary</h2>
+    <dl><dt>Subtotal</dt><dd id="st">–</dd><dt>Delivery</dt><dd>Added at checkout (₹100 Kerala, ₹200 India)</dd></dl>
+    <a class="btn b-main" id="go" href="/checkout" style="width:100%;margin-top:18px">Go to checkout<Icon name="i-arrow-right" /></a>
+    <p class="foot">Pay by UPI, card or net banking on the next step. Prices include GST.</p>
+   </aside>
+  </div>
+ </div></section>
+ <script is:inline>
+ (()=>{const L=document.getElementById('lines'),st=document.getElementById('st'),go=document.getElementById('go');const inr=p=>'₹'+(p/100).toLocaleString('en-IN');
+ const draw=async()=>{const items=nkCart.get();if(!items.length){L.innerHTML='';const li=document.createElement('li');li.className='empty';li.style.display='block';li.innerHTML='Your cart is empty. <a class="lnk-u" href="/shop/naikurana">Choose a pack</a>.';L.append(li);st.textContent='₹0';go.hidden=true;return}
+  const r=await fetch('/api/cart/quote',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items})});const q=await r.json();
+  L.innerHTML='';if(!q.ok){const li=document.createElement('li');li.className='msg err';li.textContent=q.error||q.message||'Some items are unavailable.';L.append(li)}
+  for(const l of q.lines||[]){const li=document.createElement('li');li.innerHTML='<img src="/img/box-360.webp" width="72" height="72" alt=""><div><div class="t"></div><div class="m"></div><div class="ctl"><div class="qty"><button type="button" data-d="-1" aria-label="One less"><svg class="ic"><use href="/icons.svg#i-minus"/></svg></button><input readonly aria-label="Quantity"><button type="button" data-d="1" aria-label="One more"><svg class="ic"><use href="/icons.svg#i-plus"/></svg></button></div><button class="rmv" type="button">Remove</button></div></div><b class="lt"></b>';
+   li.querySelector('.t').textContent=l.name;li.querySelector('.m').textContent=inr(l.unit)+' each';li.querySelector('input').value=l.qty;li.querySelector('.lt').textContent=inr(l.total);
+   li.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const it=nkCart.get();const f=it.find(x=>x.sku===l.sku);f.qty=Math.max(1,Math.min(10,f.qty+ +b.dataset.d));nkCart.set(it);draw()});
+   li.querySelector('.rmv').onclick=()=>{nkCart.set(nkCart.get().filter(x=>x.sku!==l.sku));draw()};L.append(li)}
+  st.textContent=inr(q.subtotal||0);go.hidden=!q.ok};
+ addEventListener('DOMContentLoaded',draw)})();
+ </script>
+</Site>

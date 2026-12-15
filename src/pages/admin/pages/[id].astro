@@ -1,0 +1,183 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { guard, has, postForm, f, fbool, done, actor, ip } from '../../../lib/admin';
+import { requireDb } from '../../../lib/db';
+import { audit } from '../../../lib/audit';
+import { check } from '../../../lib/compliance';
+import { afterPublish, pagePath } from '../../../lib/publish';
+import { fmtDateTime, slugify } from '../../../lib/util';
+import { BLOCKS, TEMPLATES } from '../../../data/blocks.js';
+const s = guard(Astro, 'content.edit'); if (s instanceof Response) return s;
+const sql = requireDb();
+const id = String(Astro.params.id || '');
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return new Response('Not found', { status: 404 });
+const [p] = await sql<any[]>`select * from pages where id = ${id}`;
+if (!p) return new Response('Not found', { status: 404 });
+const here = `/admin/pages/${id}`;
+const me = actor(s);
+const snapshot = (x: any) => ({ title: x.title, slug: x.slug, template: x.template, seo: x.seo, blocks: x.blocks, page_code: x.page_code, status: x.status });
+
+function cleanBlocks(raw: string) {
+  let v: unknown; try { v = JSON.parse(raw); } catch { throw new Error('The sections could not be read (JSON error). Nothing was saved.'); }
+  if (!Array.isArray(v)) throw new Error('Sections must be a list.');
+  if (v.length > 60) throw new Error('Too many sections on one page (max 60).');
+  for (const b of v) if (!b || typeof b !== 'object' || !(b.type in BLOCKS)) throw new Error(`Unknown section type: ${b?.type}`);
+  const s2 = JSON.stringify(v);
+  if (s2.length > 400_000) throw new Error('This page is too large.');
+  if (/<\s*(script|iframe|object|embed|style)\b|javascript:|<[^>]*\bon\w+\s*=/i.test(s2)) throw new Error('Sections cannot contain scripts or embedded HTML.');
+  return v;
+}
+
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd) {
+  const act = f(fd, 'action');
+  if (act === 'restore') {
+    const [r] = await sql<any[]>`select * from page_revisions where id = ${Number(f(fd, 'rev')) || 0} and page_id = ${id}`;
+    if (!r) return done(Astro, here, 'Version not found.', 'err');
+    await sql`insert into page_revisions (page_id, data, note, created_by) values (${id}, ${sql.json(snapshot(p.draft ? { ...p, ...p.draft } : p))}, 'Before restore', ${s.user.email})`;
+    const d = { title: r.data.title, seo: r.data.seo || {}, blocks: r.data.blocks || [], template: r.data.template || p.template, page_code: r.data.page_code || p.page_code };
+    if (p.status === 'published') await sql`update pages set draft = ${sql.json(d)}, legal_ok_by = case when requires_legal_review then null else legal_ok_by end, updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+    else await sql`update pages set title = ${d.title}, seo = ${sql.json(d.seo)}, blocks = ${sql.json(d.blocks)}, draft = null, updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+    await audit(me, 'page_restore', 'page', id, undefined, { rev: r.id }, ip(Astro));
+    return done(Astro, here, `Restored the version from ${fmtDateTime(r.created_at)} as a draft. The live page is unchanged until you publish.`);
+  }
+  if (act === 'discard') {
+    await sql`update pages set draft = null, publish_at = null where id = ${id}`;
+    await audit(me, 'page_discard_draft', 'page', id, undefined, undefined, ip(Astro));
+    return done(Astro, here, 'Unpublished changes discarded.');
+  }
+  if (act === 'legal_ok') {
+    if (!has(s, 'content.legal_ok')) return done(Astro, here, 'Only the owner can give legal OK.', 'err');
+    const note = f(fd, 'legal_note', 300);
+    if (note.length < 5) return done(Astro, here, 'Add a short note (who reviewed it and when).', 'err');
+    await sql`update pages set legal_ok_by = ${s.user.email}, legal_ok_note = ${note} where id = ${id}`;
+    await audit(me, 'page_legal_ok', 'page', id, undefined, { note }, ip(Astro));
+    return done(Astro, here, 'Legal OK recorded.');
+  }
+  if (act === 'unpublish' || act === 'archive') {
+    if (!has(s, 'content.publish')) return done(Astro, here, 'You cannot change what is live.', 'err');
+    if (p.system && act === 'archive') return done(Astro, here, 'Core pages cannot be archived.', 'err');
+    await sql`update pages set status = ${act === 'archive' ? 'archived' : 'draft'}, updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+    await audit(me, 'page_' + act, 'page', id, { status: p.status }, undefined, ip(Astro));
+    await afterPublish(['page:' + p.slug], []);
+    return done(Astro, here, act === 'archive' ? 'Page archived (no longer on the site).' : 'Page taken off the site and kept as a draft.');
+  }
+  // save / review / publish / schedule all save the form first
+  let blocks: unknown[];
+  try { blocks = cleanBlocks(String(fd.get('blocks') || '[]')); } catch (e) { return done(Astro, here, (e as Error).message, 'err'); }
+  const title = f(fd, 'title', 140) || p.title;
+  let slug = p.slug;
+  if (!p.system) {
+    const want = f(fd, 'slug', 120).replace(/^\/+|\/+$/g, '').split('/').map(slugify).filter(Boolean).join('/');
+    if (want && want !== p.slug) {
+      const [ex] = await sql`select 1 from pages where slug = ${want}`;
+      if (ex) return done(Astro, here, `/${want} is already used by another page.`, 'err');
+      slug = want;
+    }
+  }
+  const seo = { title: f(fd, 'seo_title', 80) || undefined, description: f(fd, 'seo_description', 200) || undefined, og_image: f(fd, 'og_image', 60) || undefined, canonical: f(fd, 'canonical', 200) || undefined, robots: fbool(fd, 'noindex') ? 'noindex, follow' : undefined, keyword: f(fd, 'keyword', 80) || undefined };
+  const template = p.template === 'home' ? 'home' : TEMPLATES.includes(f(fd, 'template')) ? f(fd, 'template') : p.template;
+  const page_code = f(fd, 'page_code', 20) || 'WEB';
+  const comp = await check({ title, seo, blocks });
+  const live = p.status === 'published';
+  const base = p.draft ? { ...p, ...p.draft } : p;
+  const changedContent = JSON.stringify(blocks) !== JSON.stringify(base.blocks) || title !== base.title || JSON.stringify(seo) !== JSON.stringify(base.seo || {});
+  const legalReq = has(s, 'content.legal_ok') ? fbool(fd, 'requires_legal_review') : p.requires_legal_review;
+  const data = { title, seo, blocks, template, page_code };
+  let wantPublish = false; let msg = 'Saved.'; let ok = true; let status = p.status; let publishAt: Date | null = p.publish_at;
+  if (act === 'review') { msg = 'Saved and sent for review.'; if (!live) status = 'in_review'; }
+  if (act === 'publish' || act === 'schedule') {
+    if (!has(s, 'content.publish')) return done(Astro, here, 'You can save and send for review. An admin publishes.', 'err');
+    if (comp.blocked.length) { ok = false; msg = `Saved but NOT published: it contains words we cannot use for a food supplement (${comp.blocked.map((b) => `"${b.term}"`).join(', ')}).`; }
+    else if (legalReq && (!p.legal_ok_by || changedContent)) { ok = false; msg = 'Saved. The owner must give legal OK on these changes before they can go live.'; }
+    else if (act === 'schedule') {
+      const when = new Date(f(fd, 'publish_at', 40));
+      if (isNaN(+when) || +when < Date.now() + 60_000) return done(Astro, here, 'Pick a time in the future.', 'err');
+      publishAt = when; if (!live) status = 'in_review'; msg = `Scheduled to go live ${fmtDateTime(when)}.`;
+    } else { wantPublish = true; msg = 'Published. The live site updates within a few seconds.'; }
+  }
+  await sql`insert into page_revisions (page_id, data, note, created_by) values (${id}, ${sql.json(snapshot(base))}, ${act || 'save'}, ${s.user.email})`;
+  if (wantPublish) {
+    await sql`update pages set title = ${title}, slug = ${slug}, template = ${template}, seo = ${sql.json(seo)}, blocks = ${sql.json(blocks as any)}, page_code = ${page_code}, draft = null,
+      requires_legal_review = ${legalReq}, status = 'published', publish_at = null, published_at = now(), updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+  } else if (live || publishAt) {
+    // live page (or scheduled): keep the live version online, store edits as a draft
+    await sql`update pages set draft = ${sql.json(data as any)}, slug = ${slug}, requires_legal_review = ${legalReq}, publish_at = ${publishAt}, status = ${status},
+      legal_ok_by = ${changedContent && legalReq ? null : p.legal_ok_by}, updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+    if (live && !msg.startsWith('Scheduled')) msg += ' The live page is unchanged until you publish.';
+  } else {
+    await sql`update pages set title = ${title}, slug = ${slug}, template = ${template}, seo = ${sql.json(seo)}, blocks = ${sql.json(blocks as any)}, page_code = ${page_code}, draft = null,
+      requires_legal_review = ${legalReq}, legal_ok_by = ${changedContent && legalReq ? null : p.legal_ok_by}, status = ${status}, updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+  }
+  await sql`delete from page_revisions where page_id = ${id} and id not in (select id from page_revisions where page_id = ${id} order by created_at desc limit 30)`;
+  if (slug !== p.slug && live) await sql`insert into redirects (from_path, to_path, code) values (${'/' + p.slug}, ${'/' + slug}, 301) on conflict (from_path) do update set to_path = excluded.to_path, active = true`;
+  await audit(me, 'page_' + (act || 'save'), 'page', id, { status: p.status }, { status: wantPublish ? 'published' : status, slug }, ip(Astro));
+  if (wantPublish || slug !== p.slug) await afterPublish(['page:' + slug, 'page:' + p.slug], wantPublish ? [pagePath(slug)] : []);
+  if (ok && comp.blocked.length) { ok = false; msg += ` Warning: it contains words we cannot use (${comp.blocked.map((b) => b.term).join(', ')}). It cannot be published until they are removed.`; }
+  else if (ok && comp.review.length) msg += ` Please double-check these words: ${comp.review.join(', ')}.`;
+  return done(Astro, here, msg, ok ? 'ok' : 'err');
+}
+const revs = await sql<any[]>`select id, note, created_by, created_at from page_revisions where page_id = ${id} order by created_at desc limit 30`;
+const comp = await check({ title: (p.draft || p).title, seo: (p.draft || p).seo, blocks: (p.draft || p).blocks });
+const LBL: Record<string, string> = { draft: 'Draft', in_review: 'Waiting for review', published: 'Live', archived: 'Archived' };
+const view = p.draft ? { ...p, ...p.draft } : p;
+const seo = view.seo || {};
+const previewUrl = (p.slug ? '/' + p.slug : '/') + '?preview=1';
+---
+<Admin title={`Edit: ${p.title}`} wide>
+ <a slot="actions" class="btn ghost sm" href={previewUrl} target="_blank" rel="noopener">Preview</a>
+ <p class="muted" style="margin-top:-6px"><span class={`pill ${p.status}`}>{LBL[p.status]}</span> · <code>/{p.slug}</code> · {p.draft && <b style="color:var(--amber)">unpublished changes · </b>}last changed {fmtDateTime(p.updated_at)} by {(p.updated_by || 'seed').split('@')[0]}{p.status === 'published' && <> · <a href={'/' + p.slug} target="_blank">view live</a></>}</p>
+ {(comp.blocked.length > 0 || comp.review.length > 0) && <div class="card"><h2>Wording check</h2><ul class="issues">
+  {comp.blocked.map((b) => <li class="bad">Not allowed: <b>{b.term}</b> in “…{b.sample}…”. Food supplements cannot claim to treat or cure. This must go before publishing.</li>)}
+  {comp.review.map((t) => <li class="warn">Please double-check: <b>{t}</b> (OK in some sentences, risky in others).</li>)}</ul></div>}
+ <form method="post" class="f" id="pageform"><input type="hidden" name="_csrf" value={s.csrf} />
+  <div class="grid2">
+   <div>
+    <section class="card"><h2>Sections</h2><p class="muted">Open a section to edit it. Use ↑ ↓ to reorder. Changes are saved when you press Save below.</p>
+     <div id="blocked"></div>
+     <p><button type="button" class="btn ghost sm" id="json-toggle">Show or hide raw JSON</button></p>
+     <textarea id="blocks-json" name="blocks" hidden>{JSON.stringify(view.blocks || [])}</textarea>
+    </section>
+   </div>
+   <div>
+    <section class="card"><h2>Page</h2>
+     <div class="fld"><label>Title (used in menus and the admin)</label><input name="title" value={view.title} required /></div>
+     <div class="fld"><label>Address</label><input name="slug" value={p.slug} disabled={p.system} />{p.system ? <small>Core page: address is fixed.</small> : <small>Changing it adds an automatic redirect from the old address.</small>}</div>
+     {p.template !== 'home' && <div class="fld"><label>Type</label><select name="template">{TEMPLATES.filter((t) => t !== 'home').map((t) => <option selected={t === view.template}>{t}</option>)}</select></div>}
+     <div class="fld"><label>WhatsApp code</label><input name="page_code" value={view.page_code} /><small>Shows which page a WhatsApp chat came from.</small></div>
+    </section>
+    <section class="card"><h2>Search and sharing</h2>
+     <div class="fld"><label>Main keyword</label><input name="keyword" value={seo.keyword || ''} placeholder="e.g. kapikachu for men" /></div>
+     <div class="fld"><label>Search title</label><input name="seo_title" value={seo.title || ''} data-count="60" placeholder={`${p.title} | Naikurana`} /></div>
+     <div class="fld"><label>Search description</label><textarea name="seo_description" rows="3" data-count="155">{seo.description || ''}</textarea></div>
+     <div class="fld"><label>Share image</label><input name="og_image" value={seo.og_image || ''} data-pick /></div>
+     <div class="fld"><label>Canonical address (rarely needed)</label><input name="canonical" value={seo.canonical || ''} /></div>
+     <label class="chk"><input type="checkbox" name="noindex" checked={!!seo.robots} />Hide from search engines (landing pages for ads)</label>
+    </section>
+    <section class="card"><h2>Publish</h2>
+     {has(s, 'content.legal_ok') ? <label class="chk"><input type="checkbox" name="requires_legal_review" checked={p.requires_legal_review} />Needs legal OK before going live</label> : p.requires_legal_review && <p class="muted">This page needs the owner’s legal OK before going live.</p>}
+     {p.requires_legal_review && <p class="muted">{p.legal_ok_by ? `Legal OK: ${p.legal_ok_by.split('@')[0]} · ${p.legal_ok_note}` : 'No legal OK yet.'}</p>}
+     <div class="acts" style="margin-top:10px">
+      <button class="btn ghost sm" name="action" value="save">Save draft</button>
+      {!has(s, 'content.publish') && <button class="btn sm" name="action" value="review">Save and send for review</button>}
+      {has(s, 'content.publish') && <button class="btn sm" name="action" value="publish" data-confirm="Publish this page to the live site?">Save and publish</button>}
+     </div>
+     {has(s, 'content.publish') && <div class="acts" style="margin-top:10px"><input type="datetime-local" name="publish_at" style="width:auto" /><button class="btn ghost sm" name="action" value="schedule">Schedule</button></div>}
+     {p.publish_at && p.status !== 'published' && <p class="muted">Scheduled for {fmtDateTime(p.publish_at)}.</p>}
+    </section>
+   </div>
+  </div>
+ </form>
+ <div class="grid2">
+  <section class="card"><h2>Earlier versions</h2>{revs.length === 0 ? <p class="muted">None yet.</p> : <div class="tw"><table class="t"><tbody>{revs.map((r) => <tr><td class="nowrap">{fmtDateTime(r.created_at)}</td><td class="muted">{(r.created_by || '').split('@')[0]} · {r.note}</td><td><form method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="restore" /><input type="hidden" name="rev" value={r.id} /><button class="btn ghost sm" data-confirm="Restore this version as a draft?">Restore</button></form></td></tr>)}</tbody></table></div>}</section>
+  <section class="card"><h2>Other actions</h2>
+   {has(s, 'content.legal_ok') && p.requires_legal_review && <form method="post" class="acts" style="margin-bottom:10px"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="legal_ok" /><input name="legal_note" placeholder="Reviewed by (lawyer), date" style="flex:1" /><button class="btn sm">Give legal OK</button></form>}
+   {has(s, 'content.publish') && <form method="post" class="acts"><input type="hidden" name="_csrf" value={s.csrf} />
+    {p.draft && <button class="btn ghost sm" name="action" value="discard" data-confirm="Throw away the unpublished changes?">Discard unpublished changes</button>}
+    {p.status === 'published' && <button class="btn ghost sm" name="action" value="unpublish" data-confirm="Take this page off the live site?">Unpublish</button>}
+    {!p.system && p.status !== 'archived' && <button class="btn ghost sm" name="action" value="archive" data-confirm="Archive this page?">Archive</button>}</form>}
+  </section>
+ </div>
+ <script type="application/json" id="blocks-schema" set:html={JSON.stringify(BLOCKS).replace(/</g, '\\u003c')} />
+ <style is:global>.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:18px;align-items:start}@media(max-width:1000px){.grid2{grid-template-columns:1fr}}</style>
+</Admin>

@@ -1,0 +1,35 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { guard, postForm, f, done, actor, ip } from '../../../lib/admin';
+import { requireDb } from '../../../lib/db';
+import { audit } from '../../../lib/audit';
+import { fmtDateTime, slugify } from '../../../lib/util';
+import { CATEGORIES } from '../../../lib/articles';
+const s = guard(Astro, 'content.edit'); if (s instanceof Response) return s;
+const sql = requireDb();
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd && f(fd, 'action') === 'new') {
+  const title = f(fd, 'title', 140); const slug = slugify(title).slice(0, 80);
+  if (!slug) return done(Astro, '/admin/articles', 'Give the article a title.', 'err');
+  const [ex] = await sql`select 1 from articles where slug = ${slug}`;
+  if (ex) return done(Astro, '/admin/articles', 'An article with that title already exists.', 'err');
+  const [a] = await sql<any[]>`insert into articles (slug, title, category, target_keyword, updated_by) values (${slug}, ${title}, ${CATEGORIES.includes(f(fd, 'category')) ? f(fd, 'category') : 'Family'}, ${f(fd, 'keyword', 80) || null}, ${s.user.email}) returning id`;
+  await audit(actor(s), 'article_create', 'article', a.id, undefined, { slug }, ip(Astro));
+  return Astro.redirect(`/admin/articles/${a.id}?ok=Draft+created.`, 303);
+}
+const st = Astro.url.searchParams.get('status') || '';
+const rows = await sql<any[]>`select id, slug, title, category, status, origin, target_keyword, published_at, updated_at, publish_at, draft is not null as has_draft from articles
+  where ${['draft', 'in_review', 'published', 'archived'].includes(st) ? sql`status = ${st}` : sql`true`} order by coalesce(published_at, updated_at) desc limit 300`;
+const LBL: Record<string, string> = { draft: 'Draft', in_review: 'Waiting for review', published: 'Live', archived: 'Archived' };
+---
+<Admin title="Articles">
+ <a slot="actions" class="btn ghost sm" href="/admin/ai">AI blog writer</a>
+ <form class="filters" method="get"><select name="status"><option value="">All</option>{Object.entries(LBL).map(([k, v]) => <option value={k} selected={st === k}>{v}</option>)}</select><button class="btn ghost sm">Filter</button></form>
+ <div class="tw"><table class="t"><thead><tr><th>Article</th><th>Category</th><th>Keyword</th><th>Status</th><th>Date</th></tr></thead><tbody>
+  {rows.map((a) => <tr><td><a href={`/admin/articles/${a.id}`}><b>{a.title}</b></a>{a.origin === 'ai' && <span class="pill" style="margin-left:6px">AI draft</span>}{a.has_draft && <small style="color:var(--amber)"> · unpublished changes</small>}</td><td>{a.category}</td><td class="muted">{a.target_keyword}</td>
+   <td><span class={`pill ${a.status}`}>{LBL[a.status]}</span>{a.publish_at && a.status !== 'published' && <><br /><small>Scheduled {fmtDateTime(a.publish_at)}</small></>}</td><td class="nowrap">{fmtDateTime(a.published_at || a.updated_at)}</td></tr>)}
+ </tbody></table></div>
+ <section class="card" style="margin-top:18px"><h2>New article</h2><form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="new" />
+  <div class="row"><div class="fld"><label>Title</label><input name="title" required maxlength="140" /></div><div class="fld"><label>Category</label><select name="category">{CATEGORIES.map((c) => <option>{c}</option>)}</select></div><div class="fld"><label>Main keyword</label><input name="keyword" /></div></div>
+  <div><button class="btn sm">Create draft</button></div></form></section>
+</Admin>

@@ -1,0 +1,9 @@
+---
+import PageView from '../components/PageView.astro';
+import { getPage } from '../lib/content';
+import { cachePublic } from '../lib/cache';
+const page = await getPage('');
+if (!page) return new Response('Home page missing', { status: 500 });
+cachePublic(Astro.response.headers, ['page:home']);
+---
+<PageView page={page} />

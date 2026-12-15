@@ -1,0 +1,79 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { guard, postForm, f, fbool, done, actor, ip } from '../../lib/admin';
+import { requireDb } from '../../lib/db';
+import { audit } from '../../lib/audit';
+import { purge } from '../../lib/cache';
+import { clearMediaCache } from '../../lib/media';
+import { saveUpload, COLLECTIONS } from '../../lib/upload';
+const s = guard(Astro, 'media.edit'); if (s instanceof Response) return s;
+const sql = requireDb();
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd) {
+  const act = f(fd, 'action'); const me = actor(s);
+  if (act === 'upload') {
+    try {
+      const files = fd.getAll('file').filter((x) => x instanceof File && x.size) as File[];
+      if (!files.length) throw new Error('Choose at least one photo.');
+      for (const file of files.slice(0, 10)) await saveUpload(file, { alt: f(fd, 'alt', 200), collection: f(fd, 'collection', 30), caption: f(fd, 'caption', 300), by: s.user.email });
+      await audit(me, 'media_upload', 'media', null, undefined, { count: files.length }, ip(Astro));
+      return done(Astro, '/admin/media', `${files.length} photo${files.length > 1 ? 's' : ''} uploaded and resized for the web.`);
+    } catch (e) { return done(Astro, '/admin/media', (e as Error).message, 'err'); }
+  }
+  const id = f(fd, 'id', 40);
+  const [m] = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) ? await sql<any[]>`select * from media where id = ${id}` : [];
+  if (!m) return done(Astro, '/admin/media', 'Photo not found.', 'err');
+  if (act === 'save') {
+    const alt = f(fd, 'alt', 200);
+    if (alt.length < 4) return done(Astro, '/admin/media', 'Alt text is required (describe the photo).', 'err');
+    const slot = f(fd, 'default_slot', 10) || null;
+    await sql.begin(async (tx) => {
+      if (slot) await tx`update media set default_slot = null where default_slot = ${slot}`;
+      await tx`update media set alt = ${alt}, caption = ${f(fd, 'caption', 300) || null}, collection = ${COLLECTIONS.includes(f(fd, 'collection')) ? f(fd, 'collection') : m.collection}, location = ${f(fd, 'location', 100) || null}, people_consent = ${fbool(fd, 'people_consent')}, default_slot = ${slot} where id = ${id}`;
+    });
+    clearMediaCache(); purge(['site']).catch(() => {});
+    await audit(me, 'media_update', 'media', id, { alt: m.alt, slot: m.default_slot }, { alt, slot }, ip(Astro));
+    return done(Astro, '/admin/media', 'Photo details saved.');
+  }
+  if (act === 'delete') {
+    if (m.storage === 'static') return done(Astro, '/admin/media', 'Built-in photos cannot be deleted. Replace them instead.', 'err');
+    const ref = `%${id}%`;
+    const [{ n }] = await sql<any[]>`select (select count(*) from pages where blocks::text like ${ref} or rail::text like ${ref}) + (select count(*) from articles where cover_media_id = ${id} or body_md like ${ref}) + (select count(*) from products where images::text like ${ref}) as n`;
+    if (Number(n) > 0) return done(Astro, '/admin/media', `This photo is used on ${n} page(s). Remove it there first.`, 'err');
+    await sql`delete from media where id = ${id}`;
+    clearMediaCache();
+    await audit(me, 'media_delete', 'media', id, { filename: m.filename }, undefined, ip(Astro));
+    return done(Astro, '/admin/media', 'Photo deleted.');
+  }
+  return done(Astro, '/admin/media', 'Unknown action.', 'err');
+}
+const q = (Astro.url.searchParams.get('q') || '').trim().slice(0, 60);
+const col = Astro.url.searchParams.get('c') || '';
+const rows = await sql<any[]>`select * from media where ${q ? sql`(filename ilike ${'%' + q + '%'} or alt ilike ${'%' + q + '%'})` : sql`true`} and ${COLLECTIONS.includes(col) ? sql`collection = ${col}` : sql`true`} order by created_at desc limit 200`;
+const thumb = (m: any) => { const v = [...(m.variants || [])].sort((a: any, b: any) => a.w - b.w); return (v.find((x: any) => x.w >= 300) || v[0])?.src || m.path; };
+const kb = (b: number | null) => (b ? `${Math.round(b / 1024)} KB` : '');
+---
+<Admin title="Media library">
+ <section class="card"><h2>Upload photos</h2>
+  <form class="f" method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="upload" />
+   <div class="row"><div class="fld"><label>Photos (JPG, PNG or WebP, up to 12 MB each, 10 at a time)</label><input type="file" name="file" accept="image/jpeg,image/png,image/webp" multiple required /></div>
+   <div class="fld"><label>Folder</label><select name="collection">{COLLECTIONS.map((c) => <option>{c}</option>)}</select></div></div>
+   <div class="fld"><label>Describe the photo (alt text)</label><input name="alt" required minlength="4" maxlength="200" placeholder="e.g. Naikurana pods drying on the farm in Kerala" /><small>Write what a person would see. Used by Google and screen readers. You can edit each photo after upload.</small></div>
+   <div><button class="btn sm">Upload</button> <span class="muted">Location data inside photos is removed automatically. Each photo is saved in 3 web sizes.</span></div>
+  </form></section>
+ <form class="filters" method="get"><input name="q" value={q} placeholder="Search" /><select name="c"><option value="">All folders</option>{COLLECTIONS.map((c) => <option selected={c === col}>{c}</option>)}</select><button class="btn ghost sm">Filter</button></form>
+ <div class="mgrid">
+  {rows.map((m) => <details class="mcard"><summary><img src={thumb(m)} alt="" loading="lazy" width="200" height="150" /><span><b>{m.filename}</b>{m.default_slot && <span class="pill">Default {m.default_slot}</span>}<small>{m.collection} · {m.width}×{m.height} {kb(m.bytes)}</small>{!m.alt && <small style="color:var(--red)">Missing alt text</small>}</span></summary>
+   <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="id" value={m.id} />
+    <div class="fld"><label>Alt text</label><input name="alt" value={m.alt} required /></div>
+    <div class="fld"><label>Caption</label><input name="caption" value={m.caption || ''} /></div>
+    <div class="row"><div class="fld"><label>Folder</label><select name="collection">{COLLECTIONS.map((c) => <option selected={c === m.collection}>{c}</option>)}</select></div>
+    <div class="fld"><label>Use as site-wide photo</label><select name="default_slot"><option value="">No</option>{['farm', 'founders', 'box'].map((x) => <option value={x} selected={m.default_slot === x}>{x === 'box' ? 'Product box' : x === 'farm' ? 'Farm' : 'Founders'}</option>)}</select></div></div>
+    <div class="fld"><label>Where taken</label><input name="location" value={m.location || ''} /></div>
+    <label class="chk"><input type="checkbox" name="people_consent" checked={!!m.people_consent} />People in the photo agreed to it being used</label>
+    <p class="muted">Id: <code>{m.id}</code> · Use the id or name "{m.filename}" in page photo fields.</p>
+    <div class="acts"><button class="btn sm" name="action" value="save">Save</button>{m.storage === 'db' && <button class="btn ghost sm" name="action" value="delete" data-confirm="Delete this photo for good?">Delete</button>}<a class="btn ghost sm" href={m.path || thumb(m)} target="_blank">Open full size</a></div>
+   </form></details>)}
+ </div>
+ <style is:global>.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}.mcard{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.mcard[open]{grid-column:span 2}.mcard summary{list-style:none;cursor:pointer}.mcard summary::-webkit-details-marker{display:none}.mcard img{width:100%;height:150px;object-fit:cover;display:block}.mcard summary>span{display:grid;padding:10px 12px;gap:2px;font-size:14px}.mcard small{color:var(--muted)}.mcard form{padding:0 12px 14px}@media(max-width:640px){.mcard[open]{grid-column:auto}}</style>
+</Admin>

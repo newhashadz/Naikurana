@@ -1,0 +1,7 @@
+---
+import { iconId, SPRITE } from '../lib/icons';
+interface Props { name: string; five?: boolean; brand?: boolean; class?: string }
+const { name, five = false, brand = false, class: cls = '' } = Astro.props;
+const id = brand ? `b-${name}` : iconId(name, five);
+---
+<svg class:list={[brand ? 'bi' : 'ic', cls]} aria-hidden="true"><use href={`${SPRITE}#${id}`} /></svg>

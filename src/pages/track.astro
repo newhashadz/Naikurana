@@ -1,0 +1,16 @@
+---
+import Site from '../layouts/Site.astro';
+import Icon from '../components/Icon.astro';
+import { cachePublic } from '../lib/cache';
+cachePublic(Astro.response.headers, ['page:track']);
+---
+<Site title="Track your Naikurana order" description="Track your Naikurana order with your order number and phone number." robots="noindex, follow">
+ <section class="phero plain"><div class="wrap grid"><div><p class="eyebrow"><Icon name="truck" />Orders</p><h1>Track your order</h1><p class="lead">Enter the order number from your receipt (it starts with NK) and the phone number you used.</p></div></div></section>
+ <section class="blk"><div class="wrap"><div class="card-box narrow" style="max-width:600px;margin-inline:auto">
+  <form class="form" action="/api/orders/track" method="post" data-ajax>
+   <div class="field"><label for="tn">Order number</label><input id="tn" name="order_no" placeholder="NK1001" required maxlength="12" autocapitalize="characters" /></div>
+   <div class="field"><label for="tp">Phone number</label><input id="tp" name="phone" inputmode="tel" autocomplete="tel" required maxlength="15" /></div>
+   <button class="btn b-main" type="submit">Track order<Icon name="i-arrow-right" /></button>
+  </form>
+ </div></div></section>
+</Site>

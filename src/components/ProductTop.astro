@@ -1,0 +1,40 @@
+---
+import Icon from './Icon.astro';
+import PackForm from './PackForm.astro';
+import { img } from '../lib/media';
+import type { Product, Variant } from '../lib/content';
+import type { Settings } from '../lib/settings';
+interface Props { product: Product; variants: Variant[]; s: Settings; crumbs: [string, string][]; rating?: { avg: number; n: number } | null }
+const { product, variants, s, crumbs, rating } = Astro.props;
+const refs = product.images?.length ? product.images : ['box', 'seeds', 'pod', 'farm', 'founders'];
+const imgs = (await Promise.all(refs.map((r) => img(r)))).filter(Boolean);
+---
+<section class="blk" style="padding-top:clamp(24px,3vw,40px)">
+ <div class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb"><ol>{crumbs.map(([l, u], i) => <li>{i < crumbs.length - 1 ? <a href={u}>{l}</a> : <span aria-current="page">{l}</span>}</li>)}</ol></nav>
+  <div class="pdp">
+   <div class="gall">
+    <div class="main"><img id="gm" class={imgs[0]?.src.includes('box') ? '' : 'cover'} src={imgs[0]?.src} srcset={imgs[0]?.srcset} sizes="(min-width:960px) 45vw, 92vw" width={imgs[0]?.width} height={imgs[0]?.height} alt={imgs[0]?.alt || 'Naikurana herbal food supplement box'} fetchpriority="high" /></div>
+    <div class="thumbs" role="list">{imgs.map((m, i) => m && <button type="button" role="listitem" aria-current={i === 0 ? 'true' : 'false'} data-src={m.src} data-srcset={m.srcset} data-alt={m.alt} data-box={m.src.includes('box') ? '1' : ''} aria-label={`Show photo ${i + 1}: ${m.alt}`}><img src={m.src} width="74" height="74" loading="lazy" alt="" /></button>)}</div>
+   </div>
+   <div>
+    <p class="eyebrow"><Icon name="leaf" />{product.category_line || 'Herbal food supplement'}</p>
+    <h1>{product.name}</h1>
+    <p class="subt">{product.subtitle}</p>
+    {rating && rating.n >= 5 && <p class="foot"><span class="stars" style="display:inline-flex;vertical-align:-3px"><Icon name="star" /></span> {rating.avg.toFixed(1)} from {rating.n} verified reviews</p>}
+    <PackForm variants={variants} whatsapp={s.site.whatsapp} image={false} qty buyNow waCode="PDP" shipNote={`Delivery ₹${s.shipping.kerala_paise / 100} in Kerala, ₹${s.shipping.india_paise / 100} across India. Dispatched in ${s.shipping.dispatch_days}.`} />
+    <form class="field" style="margin-top:22px" data-ajax action="/api/pincode" method="post">
+     <label for="pin">Check delivery to your PIN code</label>
+     <div class="pin"><input class="inp" id="pin" name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit PIN code" required /><button class="btn b-line" type="submit">Check</button></div>
+    </form>
+    <div class="facts">
+     <div><Icon name="sprout" />From our own farm</div><div><Icon name="flask" />Lab-tested every batch</div>
+     <div><Icon name="shield" />FSSAI {s.site.fssai}</div><div><Icon name="smartphone" />UPI, cards, net banking</div>
+     <div><Icon name="truck" />Ships across India</div><div><Icon name="ban" />Not for pregnancy or breastfeeding</div>
+    </div>
+    <p class="foot" style="margin-top:18px">{s.site.disclaimer}</p>
+   </div>
+  </div>
+ </div>
+</section>
+<script is:inline>(()=>{const m=document.getElementById('gm');document.querySelectorAll('.thumbs button').forEach(b=>b.addEventListener('click',()=>{m.src=b.dataset.src;m.srcset=b.dataset.srcset||'';m.alt=b.dataset.alt||'';m.className=b.dataset.box?'':'cover';document.querySelectorAll('.thumbs button').forEach(x=>x.setAttribute('aria-current',x===b?'true':'false'))}))})()</script>

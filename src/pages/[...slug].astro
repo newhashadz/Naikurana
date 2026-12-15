@@ -1,0 +1,20 @@
+---
+// Every CMS page (benefits, info, policies, landing pages, product page) is served from here.
+import PageView from '../components/PageView.astro';
+import { getPage } from '../lib/content';
+import { cachePublic, noStore } from '../lib/cache';
+import { getSession, can } from '../lib/auth';
+
+const slug = (Astro.params.slug || '').replace(/^\/+|\/+$/g, '').toLowerCase();
+if (!/^[a-z0-9\-/]{1,120}$/.test(slug)) return Astro.rewrite('/404');
+let preview = false;
+if (Astro.url.searchParams.has('preview')) {
+  const sess = await getSession(Astro.cookies);
+  preview = !!sess && can(sess.user.role, 'content.edit');
+}
+const page = await getPage(slug, { preview });
+if (!page) return Astro.rewrite('/404');
+if (preview) noStore(Astro.response.headers);
+else cachePublic(Astro.response.headers, ['page:' + slug]);
+---
+<PageView page={page} preview={preview} />

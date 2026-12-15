@@ -1,0 +1,41 @@
+---
+import Site from '../layouts/Site.astro';
+import Block from './Block.astro';
+import ProductTop from './ProductTop.astro';
+import { prepare } from '../lib/site';
+import { getCatalog, type Page } from '../lib/content';
+import { siteUrl } from '../lib/env';
+import { safeRead } from '../lib/db';
+import { crumbsFor, breadcrumbLd, faqLd, howToLd, webPageLd, productLd } from '../lib/seo';
+import { img } from '../lib/media';
+import { mdText } from '../lib/md';
+import homeCss from '../styles/home.css?raw';
+
+interface Props { page: Page; preview?: boolean }
+const { page: raw, preview = false } = Astro.props;
+const page = { ...raw, blocks: (raw.blocks || []).filter((b: any) => !b.hidden) } as Page; // "Hide this section" in the editor
+const s = await prepare(Astro);
+const isHome = page.template === 'home';
+const url = siteUrl() + (page.slug ? '/' + page.slug : '/');
+const firstHero = page.blocks.find((b) => b.type === 'page_hero') as any;
+const crumbs = isHome ? [] : crumbsFor(page.slug, (firstHero?.h1 && page.template !== 'product' ? page.title : page.title).replace(/^Shop: /, ''));
+const catalog = page.template === 'product' ? await getCatalog() : null;
+const rating = page.template === 'product' ? await safeRead(async (sql) => { const [r] = await sql`select avg(rating)::float avg, count(*)::int n from reviews where status = 'approved'`; return r?.n ? (r as any) : null; }, null) : null;
+const ld: unknown[] = [webPageLd(page, url)];
+if (!isHome) ld.push(breadcrumbLd(crumbs));
+const fq = faqLd(page.blocks as any); if (fq) ld.push(fq);
+const ht = howToLd(page); if (ht) ld.push(ht);
+if (catalog) ld.push(productLd(catalog.product, catalog.variants, rating));
+const ogRef = page.seo?.og_image || firstHero?.image || (isHome ? 'box' : null);
+const og = ogRef ? await img(ogRef) : null;
+const desc = page.seo?.description || mdText(firstHero?.intro || '').slice(0, 158);
+const robots = preview ? 'noindex, nofollow' : page.seo?.robots || (page.template === 'landing' ? 'noindex, follow' : undefined);
+const preload = isHome ? [{ href: '/img/hero-m-640.webp', media: '(max-width:959px)' }, { href: '/img/hero-1600.webp', srcset: '/img/hero-960.webp 960w, /img/hero-1600.webp 1600w', media: '(min-width:960px)' }] : [];
+---
+<Site title={page.seo?.title || `${page.title} | Naikurana`} description={desc} canonical={page.seo?.canonical || url} robots={robots} ogImage={og?.src} jsonld={ld} home={isHome} landing={page.template === 'landing'} preload={preload} waCode={page.page_code || 'WEB'} bodyClass={`t-${page.template}`}>
+ {isHome && <style slot="head" is:inline set:html={homeCss.replace(/\s*\n\s*/g, '')} />}
+ {preview && <div class="msg err" style="position:sticky;top:0;z-index:80;border-radius:0;text-align:center">Preview: this version is not live{page.status !== 'published' ? ` (status: ${page.status})` : ''}.</div>}
+ {catalog && <ProductTop product={catalog.product} variants={catalog.variants} s={s} crumbs={crumbs} rating={rating} />}
+ {page.blocks.map((b, i) => <Block b={b} s={s} home={isHome} idx={i} first={i === 0} crumbs={i === 0 && b.type === 'page_hero' ? crumbs : []} />)}
+ {isHome && <div class="grow" id="grow" aria-hidden="true" slot="end"><svg viewBox="0 0 26 400" preserveAspectRatio="none"><path class="trk" d="M13 0C4 50 22 100 13 150S4 250 13 300 22 370 13 400" /><path id="gp" d="M13 0C4 50 22 100 13 150S4 250 13 300 22 370 13 400" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" /></svg><span class="sprig tip"></span></div>}
+</Site>

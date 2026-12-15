@@ -1,0 +1,31 @@
+---
+// Pack picker + add to cart. Prices shown here are for display; the server re-prices every order from the database.
+import Icon from './Icon.astro';
+import type { Variant } from '../lib/content';
+import { rupees, waLink } from '../lib/util';
+interface Props { variants: Variant[]; defaultSku?: string; whatsapp: string; title?: string; blurb?: string; image?: boolean; qty?: boolean; buyNow?: boolean; waCode?: string; id?: string; shipNote?: string }
+const { variants, defaultSku = 'NKR-030', whatsapp, title, blurb, image = true, qty = false, buyNow = false, waCode = 'WEB', id, shipNote } = Astro.props;
+const active = variants.filter((v) => v.active);
+const base = active[0] ? active[0].price_paise / active[0].days : 0;
+const sel = active.find((v) => v.sku === defaultSku) || active[1] || active[0];
+const out = (v: Variant) => v.track_stock && v.stock <= 0;
+---
+<form class="prod rv" style="--d:1" id={id} data-pack action="/cart" method="get">
+  {(title || image) && <div class="ptop">{image && <div class="pimg"><img src="/img/box-360.webp" width="360" height="467" loading="lazy" decoding="async" alt="Naikurana box" /></div>}<div>{title && <h3>{title}</h3>}{blurb && <p>{blurb}</p>}</div></div>}
+  <fieldset class="packs"><legend>Choose your pack</legend>
+    {active.map((v) => { const save = Math.round(v.days * base - v.price_paise); return (
+      <label>
+        {v.badge ? <span class="s">{v.badge}</span> : save >= 5000 ? <span class="s">Save {rupees(Math.round(save / 100) * 100)}</span> : null}
+        <input type="radio" name="sku" value={v.sku} data-price={v.price_paise} data-days={v.days} checked={v.sku === sel?.sku} disabled={out(v)} />
+        <span class="n">{v.short}</span><span class="p">{rupees(v.price_paise)}</span><span class="d">{out(v) ? 'Out of stock' : `${rupees(Math.round(v.price_paise / v.days / 100) * 100)} a day`}</span>
+      </label>); })}
+  </fieldset>
+  {qty && <div class="field" style="margin-top:18px"><span class="lbl">Quantity</span><div class="qty"><button type="button" data-q="-1" aria-label="One less"><Icon name="i-minus" /></button><input name="qty" value="1" inputmode="numeric" aria-label="Quantity" /><button type="button" data-q="1" aria-label="One more"><Icon name="i-plus" /></button></div></div>}
+  <div class="price" aria-live="polite"><b data-price>{sel && rupees(sel.price_paise)}</b><span data-day>{sel && `${rupees(Math.round(sel.price_paise / sel.days / 100) * 100)} a day, incl. GST`}</span></div>
+  <p class="ship">{shipNote || 'Delivery ₹100 in Kerala, ₹200 across India. Pay by UPI, card or net banking.'}</p>
+  <div class="pbtn">
+    <button class="btn b-main" type="submit">Add to cart<Icon name="i-shopping-bag" /></button>
+    {buyNow ? <a class="btn b-line" data-buynow href={`/checkout?sku=${sel?.sku}&qty=1`}>Buy now</a> : <a class="btn b-wa" href={waLink(whatsapp, waCode)} target="_blank" rel="noopener" data-ev="wa_click"><Icon brand name="whatsapp" />Order on WhatsApp</a>}
+  </div>
+  <p data-after hidden style="margin-top:12px"><a class="lnk" href="/cart">View cart and check out<Icon name="i-arrow-right" /></a></p>
+</form>

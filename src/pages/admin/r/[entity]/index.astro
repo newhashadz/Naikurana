@@ -1,0 +1,40 @@
+---
+import Admin from '../../../../layouts/Admin.astro';
+import { ENTITIES } from '../../../../admin/entities';
+import { guard } from '../../../../lib/admin';
+import { requireDb } from '../../../../lib/db';
+const e = ENTITIES[String(Astro.params.entity)];
+if (!e) return new Response('Not found', { status: 404 });
+const s = guard(Astro, e.perm); if (s instanceof Response) return s;
+const sql = requireDb();
+const q = (Astro.url.searchParams.get('q') || '').trim().slice(0, 80);
+const page = Math.max(1, +(Astro.url.searchParams.get('page') || 1));
+const key = e.key || 'id';
+const conds: any[] = [];
+for (const fl of e.filters || []) { const v = Astro.url.searchParams.get(fl.name); if (v && fl.options.includes(v)) conds.push(sql`${sql(fl.name)} = ${v}`); }
+if (q && e.search) conds.push(sql`(${e.search.map((c, i) => sql`${i ? sql`or ` : sql``}${sql(c)}::text ilike ${'%' + q + '%'}`)})`);
+const where = conds.length ? conds.reduce((a, c, i) => (i ? sql`${a} and ${c}` : sql`where ${c}`), sql``) : sql``;
+const rows = await sql<any[]>`select * from ${sql(e.table)} ${where} order by ${sql.unsafe(e.order)} limit 51 offset ${(page - 1) * 50}`;
+const fmt = (k: string, v: any) => {
+  if (v == null || v === '') return '–';
+  if (typeof v === 'boolean') return v ? '✓' : '–';
+  if (v instanceof Date) return v.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: '2-digit', hour: 'numeric', minute: '2-digit' });
+  if (Array.isArray(v)) return v.join(', ');
+  if (k.endsWith('_paise')) return '₹' + (v / 100).toLocaleString('en-IN');
+  return String(v).slice(0, 90);
+};
+const chip = (k: string, v: any) => (['status', 'qc_status', 'kind', 'role'].includes(k) ? ({ approved: 'ok', passed: 'ok', new: 'warn', pending: 'warn', converted: 'ok', hidden: 'bad', failed: 'bad', recalled: 'bad', block: 'bad', review: 'warn' } as any)[v] ?? '' : null);
+const base = `/admin/r/${Astro.params.entity}`;
+---
+<Admin title={e.title}>
+ {e.canCreate && <a slot="actions" class="btn" href={`${base}/new`}>Add {e.singular}</a>}
+ {e.help && <p class="muted" style="margin:-6px 0 16px;max-width:900px">{e.help}</p>}
+ {(e.search || e.filters) && <form class="filters" method="get">
+  {e.search && <input name="q" value={q} placeholder="Search" />}
+  {(e.filters || []).map((fl) => <select name={fl.name}><option value="">All {fl.name}</option>{fl.options.map((o) => <option selected={Astro.url.searchParams.get(fl.name) === o}>{o}</option>)}</select>)}
+  <button class="btn ghost sm">Filter</button></form>}
+ <div class="tw"><table class="t"><thead><tr>{e.columns.map(([, l]) => <th>{l}</th>)}<th></th></tr></thead>
+  <tbody>{rows.slice(0, 50).map((r) => <tr>{e.columns.map(([k], i) => <td>{i === 0 ? <a href={`${base}/${encodeURIComponent(r[key])}`}>{fmt(k, r[k])}</a> : chip(k, r[k]) !== null ? <span class={`chip ${chip(k, r[k])}`}>{fmt(k, r[k])}</span> : (e.table === 'coupons' && k === 'value' && r.kind === 'fixed') ? '₹' + r[k] / 100 : (e.table === 'coupons' && k === 'value' && r.kind === 'percent') ? r[k] + '%' : fmt(k, r[k])}</td>)}<td class="right"><a href={`${base}/${encodeURIComponent(r[key])}`}>Open</a></td></tr>)}
+  {!rows.length && <tr><td colspan={e.columns.length + 1} class="muted">Nothing here yet.</td></tr>}</tbody></table></div>
+ <div class="pager">{page > 1 && <a class="btn ghost sm" href={`?${new URLSearchParams({ ...Object.fromEntries(Astro.url.searchParams), page: String(page - 1) })}`}>Previous</a>}{rows.length > 50 && <a class="btn ghost sm" href={`?${new URLSearchParams({ ...Object.fromEntries(Astro.url.searchParams), page: String(page + 1) })}`}>Next</a>}</div>
+</Admin>

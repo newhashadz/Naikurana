@@ -1,0 +1,9 @@
+---
+import { logout, getSession, checkCsrf } from '../../lib/auth';
+if (Astro.request.method === 'POST') {
+  const s = await getSession(Astro.cookies);
+  const fd = await Astro.request.formData();
+  if (s && checkCsrf(s, String(fd.get('_csrf') || ''))) await logout(Astro.cookies);
+}
+return Astro.redirect('/admin/login', 303);
+---

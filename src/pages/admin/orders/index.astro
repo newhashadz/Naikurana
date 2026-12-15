@@ -1,0 +1,26 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { guard, has } from '../../../lib/admin';
+import { requireDb } from '../../../lib/db';
+import { rupees, maskPhone, fmtDateTime } from '../../../lib/util';
+import { STATUS_LABEL } from '../../../lib/orders';
+const s = guard(Astro, 'orders.view'); if (s instanceof Response) return s;
+const sql = requireDb();
+const st = Astro.url.searchParams.get('status') || '';
+const q = (Astro.url.searchParams.get('q') || '').trim().slice(0, 60);
+const page = Math.max(1, +(Astro.url.searchParams.get('page') || 1));
+const conds = [st && STATUS_LABEL[st] ? sql`status = ${st}` : sql`true`, q ? sql`(order_no ilike ${'%' + q + '%'} or contact_name ilike ${'%' + q + '%'} or contact_phone ilike ${'%' + q.replace(/\D/g, '') + '%'})` : sql`true`];
+const rows = await sql<any[]>`select id, order_no, status, total_paise, contact_name, contact_phone, ship_city, ship_state, created_at, coupon_code, source from orders where ${conds[0]} and ${conds[1]} order by created_at desc limit 51 offset ${(page - 1) * 50}`;
+const counts = await sql<any[]>`select status, count(*)::int n from orders group by status`;
+const chip: Record<string, string> = { paid: 'warn', packed: 'blue', shipped: 'blue', delivered: 'ok', payment_failed: 'bad', cancelled: 'bad', refunded: 'bad', disputed: 'bad' };
+const pii = has(s, 'pii.reveal');
+---
+<Admin title="Orders" wide>
+ {has(s, 'export') && <a slot="actions" class="btn ghost" href={`/admin/orders/export.csv?status=${st}`}>Download CSV</a>}
+ <form class="filters" method="get"><input name="q" value={q} placeholder="Order no, name or phone" /><select name="status"><option value="">All statuses</option>{Object.entries(STATUS_LABEL).map(([k, l]) => <option value={k} selected={st === k}>{l} ({counts.find((c) => c.status === k)?.n || 0})</option>)}</select><button class="btn ghost sm">Filter</button></form>
+ <div class="tw"><table class="t"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Phone</th><th>Place</th><th>Total</th><th>Status</th><th>Source</th></tr></thead><tbody>
+  {rows.slice(0, 50).map((o) => <tr><td><a href={`/admin/orders/${o.id}`}>{o.order_no}</a></td><td class="nowrap">{fmtDateTime(o.created_at)}</td><td>{o.contact_name}</td><td class="nowrap">{pii ? o.contact_phone : maskPhone(o.contact_phone)}</td><td>{o.ship_city}, {o.ship_state}</td><td class="nowrap">{rupees(o.total_paise)}{o.coupon_code && <span class="muted"> · {o.coupon_code}</span>}</td><td><span class={`chip ${chip[o.status] || ''}`}>{STATUS_LABEL[o.status]}</span></td><td class="muted">{o.source}</td></tr>)}
+  {!rows.length && <tr><td colspan="8" class="muted">No orders found.</td></tr>}
+ </tbody></table></div>
+ <div class="pager">{page > 1 && <a class="btn ghost sm" href={`?status=${st}&q=${encodeURIComponent(q)}&page=${page - 1}`}>Previous</a>}{rows.length > 50 && <a class="btn ghost sm" href={`?status=${st}&q=${encodeURIComponent(q)}&page=${page + 1}`}>Next</a>}</div>
+</Admin>

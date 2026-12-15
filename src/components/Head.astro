@@ -1,0 +1,20 @@
+---
+import Md from './Md.astro';
+interface Props { heading?: string; sub?: string; eyebrow?: string; home?: boolean; id?: string; level?: number }
+const { heading, sub, eyebrow, home = false, id, level = 2 } = Astro.props;
+const H = `h${level}` as any;
+---
+{(heading || sub || eyebrow) && (home ? (
+  <div class="head">
+    <div class="vine" aria-hidden="true"><svg viewBox="0 0 150 40"><path d="M2 30C30 34 44 10 72 14S118 36 148 12" pathLength="1" /></svg><span class="sprig"></span></div>
+    {eyebrow && <p class="eyebrow rv">{eyebrow}</p>}
+    {heading && <H id={id} class="rv">{heading}</H>}
+    {sub && <p class="rv" style="--d:1">{sub}</p>}
+  </div>
+) : (
+  <div class="bh">
+    {eyebrow && <p class="eyebrow">{eyebrow}</p>}
+    {heading && <H id={id} class="rv">{heading}</H>}
+    {sub && <Md class="sub rv" text={sub} tag="p" inline />}
+  </div>
+))}

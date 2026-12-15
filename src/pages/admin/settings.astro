@@ -1,0 +1,83 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { guard, postForm, f, done, actor, ip } from '../../lib/admin';
+import { audit } from '../../lib/audit';
+import { getSettings, saveSetting } from '../../lib/settings';
+import { check } from '../../lib/compliance';
+import { afterPublish } from '../../lib/publish';
+import { DEFAULT_SETTINGS } from '../../data/settings.js';
+const s = guard(Astro, 'settings.edit'); if (s instanceof Response) return s;
+const D = DEFAULT_SETTINGS as Record<string, any>;
+const SECTIONS: [string, string, string][] = [
+  ['site', 'Business details', 'Name, address, phone, licence numbers. Used in the footer, contact page, policies, invoices and Google data.'],
+  ['social', 'Social media links', 'Leave a link empty to hide that icon.'],
+  ['shipping', 'Shipping', 'Amounts are in paise (₹100 = 10000).'],
+  ['checkout', 'Checkout', 'Change the notice version whenever the consent text changes.'],
+  ['dosage', 'How to take it', 'Shown on the dosage card on every page that has one.'],
+  ['lifestyle', 'Lifestyle note', ''],
+  ['five', 'Five faculties', 'Edit as a list (JSON).'],
+  ['family', 'Family strip', 'Edit as a list (JSON).'],
+  ['trust', 'Trust points', 'One per line.'],
+  ['rail', 'Photo rail captions', ''],
+  ['chat', 'Chat button', 'Mode "whatsapp_link" opens WhatsApp. Pages listed under "hide on" show no button.'],
+  ['analytics', 'Analytics and search tools', 'GA4 is optional and only loads after the visitor accepts. Verification codes come from Google Search Console and Bing Webmaster Tools.'],
+  ['consult', 'Doctor consultations', 'Fee in paise.'],
+  ['merchant', 'Google Merchant feed', ''],
+];
+const LABEL = (k: string) => k.replace(/_paise$/, ' (paise)').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const name = (...p: string[]) => p.join('.');
+function read(fd: FormData, def: any, path: string[]): any {
+  if (Array.isArray(def)) {
+    const raw = String(fd.get(name(...path)) ?? '');
+    if (def.every((x) => typeof x === 'string')) return raw.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 20);
+    const v = JSON.parse(raw); if (!Array.isArray(v)) throw new Error(`${path.join(' › ')} must be a list.`); return v;
+  }
+  if (def && typeof def === 'object') return Object.fromEntries(Object.entries(def).map(([k, v]) => [k, read(fd, v, [...path, k])]));
+  const raw = fd.get(name(...path));
+  if (typeof def === 'boolean') return raw === 'on';
+  if (typeof def === 'number') { const n = Number(raw); if (!Number.isFinite(n)) throw new Error(`${path.join(' › ')} must be a number.`); return n; }
+  const t = String(raw ?? '').trim().slice(0, 2000);
+  if (/<\s*script|javascript:/i.test(t) && path.at(-1) !== 'embed_script') throw new Error('Scripts are not allowed in settings.');
+  return t;
+}
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd) {
+  const key = f(fd, 'section', 30);
+  if (!SECTIONS.some(([k]) => k === key)) return done(Astro, '/admin/settings', 'Unknown section.', 'err');
+  let val: unknown;
+  try { val = read(fd, D[key], [key]); } catch (e) { return done(Astro, `/admin/settings#${key}`, (e as Error).message, 'err'); }
+  if (key === 'chat' && (val as any).embed_script && s.user.role !== 'owner') return done(Astro, '/admin/settings#chat', 'Only the owner can add a chat script.', 'err');
+  if (['site', 'dosage', 'lifestyle', 'five', 'family', 'trust', 'rail'].includes(key)) {
+    const comp = await check(val);
+    if (comp.blocked.length) return done(Astro, `/admin/settings#${key}`, `Not saved: contains words we cannot use (${comp.blocked.map((b) => b.term).join(', ')}).`, 'err');
+  }
+  const before = (await getSettings())[key as keyof typeof D];
+  await saveSetting(key as never, val, s.user.email);
+  await audit(actor(s), 'settings_' + key, 'settings', key, before, val, ip(Astro));
+  await afterPublish(['site'], []);
+  return done(Astro, `/admin/settings`, `${SECTIONS.find(([k]) => k === key)![1]} saved. The site updates within a minute.`);
+}
+const cur = (await getSettings()) as Record<string, any>;
+const fields = (def: any, val: any, path: string[]): any[] => {
+  if (Array.isArray(def)) {
+    const str = def.every((x) => typeof x === 'string');
+    return [{ kind: str ? 'lines' : 'json', name: name(...path), label: LABEL(path.at(-1)!), value: str ? (val || []).join('\n') : JSON.stringify(val ?? def, null, 1) }];
+  }
+  if (def && typeof def === 'object') return [{ kind: 'group', label: path.length > 1 ? LABEL(path.at(-1)!) : '', items: Object.entries(def).flatMap(([k, v]) => fields(v, val?.[k], [...path, k])) }];
+  return [{ kind: typeof def === 'boolean' ? 'bool' : typeof def === 'number' ? 'num' : String(def).length > 90 || /text|disclaimer|greeting|voice|embed|long|short|note/.test(path.at(-1)!) ? 'area' : 'text', name: name(...path), label: LABEL(path.at(-1)!), value: val ?? def }];
+};
+---
+<Admin title="Settings">
+ <p class="muted" style="margin-top:-6px">Values in [SQUARE BRACKETS] are still waiting for real details and show on the site as they are.</p>
+ <nav class="acts" style="margin-bottom:16px">{SECTIONS.map(([k, l]) => <a class="btn ghost sm" href={`#${k}`}>{l}</a>)}<a class="btn ghost sm" href="/admin/ai">AI writer</a></nav>
+ {SECTIONS.map(([k, l, help]) => <section class="card" id={k}><h2>{l}</h2>{help && <p class="muted">{help}</p>}
+  <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="section" value={k} />
+   {(function render(list: any[]): any { return list.map((x) => x.kind === 'group' ? <fieldset class="grp2">{x.label && <legend>{x.label}</legend>}<div class="row">{render(x.items)}</div></fieldset>
+     : x.kind === 'bool' ? <label class="chk"><input type="checkbox" name={x.name} checked={!!x.value} />{x.label}</label>
+     : x.kind === 'area' || x.kind === 'lines' ? <div class="fld" style="grid-column:1/-1"><label>{x.label}</label><textarea name={x.name} rows={x.kind === 'lines' ? 5 : 3}>{x.value}</textarea></div>
+     : x.kind === 'json' ? <div class="fld" style="grid-column:1/-1"><label>{x.label}</label><textarea name={x.name} rows="10" style="font:13px/1.4 ui-monospace,monospace">{x.value}</textarea></div>
+     : <div class="fld"><label>{x.label}</label><input name={x.name} value={String(x.value)} type={x.kind === 'num' ? 'number' : 'text'} /></div>); })(fields(D[k], cur[k], [k]))}
+   <div><button class="btn sm">Save {l.toLowerCase()}</button></div>
+  </form></section>)}
+ <style is:global>fieldset.grp2{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0}fieldset.grp2 legend{font-weight:700;color:var(--forest);padding:0 6px}</style>
+</Admin>

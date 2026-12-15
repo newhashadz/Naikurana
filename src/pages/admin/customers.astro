@@ -1,0 +1,21 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { guard, has } from '../../lib/admin';
+import { requireDb } from '../../lib/db';
+import { rupees, maskPhone, fmtDate } from '../../lib/util';
+const s = guard(Astro, 'customers.view'); if (s instanceof Response) return s;
+const sql = requireDb();
+const q = (Astro.url.searchParams.get('q') || '').trim().slice(0, 60);
+const rows = await sql<any[]>`select c.id, c.name, c.phone, c.email, c.created_at, count(o.id) filter (where o.paid_at is not null)::int orders, coalesce(sum(o.total_paise) filter (where o.paid_at is not null),0)::int spent, max(o.paid_at) last
+  from customers c left join orders o on o.customer_id = c.id where ${q ? sql`(c.name ilike ${'%' + q + '%'} or c.phone like ${'%' + q.replace(/\D/g, '') + '%'})` : sql`true`}
+  group by c.id order by last desc nulls last, c.created_at desc limit 200`;
+const pii = has(s, 'pii.reveal');
+const [r] = await sql<any[]>`select count(*) filter (where n > 1)::int repeat, count(*)::int total from (select customer_id, count(*) n from orders where paid_at is not null group by customer_id) x`;
+---
+<Admin title="Customers">
+ <p class="muted" style="margin-top:-6px">{r.total} paying customers · {r.repeat} came back for another order ({r.total ? Math.round((r.repeat / r.total) * 100) : 0}% repeat rate). A 3-month course finishing soon is a good time to message them.</p>
+ <form class="filters" method="get"><input name="q" value={q} placeholder="Name or phone" /><button class="btn ghost sm">Search</button></form>
+ <div class="tw"><table class="t"><thead><tr><th>Name</th><th>Phone</th><th>Orders</th><th>Spent</th><th>Last order</th><th>Since</th></tr></thead><tbody>
+  {rows.map((c) => <tr><td><a href={`/admin/orders?q=${encodeURIComponent(c.phone)}`}>{c.name}</a></td><td>{pii ? c.phone : maskPhone(c.phone)}</td><td>{c.orders}</td><td>{rupees(c.spent)}</td><td>{c.last ? fmtDate(c.last) : '–'}</td><td>{fmtDate(c.created_at)}</td></tr>)}
+ </tbody></table></div>
+</Admin>

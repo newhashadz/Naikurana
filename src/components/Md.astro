@@ -1,0 +1,9 @@
+---
+import { md, mdInline } from '../lib/md';
+interface Props { text?: string | null; inline?: boolean; tag?: string; class?: string }
+const { text, inline = false, tag, class: cls } = Astro.props;
+const ctx = Astro.locals.linkCtx;
+const html = inline ? mdInline(text || '', ctx) : md(text || '', ctx);
+const Tag = (tag || (inline ? 'span' : 'div')) as any;
+---
+{text ? <Tag class={cls} set:html={html} /> : null}

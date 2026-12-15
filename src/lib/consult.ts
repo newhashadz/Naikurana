@@ -1,0 +1,49 @@
+// Doctor consultation booking (Doc 54): ₹100 paid call, fee credited back as a one-time coupon.
+import type { Sql } from './db';
+import crypto from 'node:crypto';
+import { upsertPayment } from './orders';
+import type { RzpPayment } from './razorpay';
+
+const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const IST = 330; // minutes
+export interface Slot { start: string; label: string; doctor_id: string }
+
+/** Free slots for the next N days in IST, across active doctors. */
+export async function freeSlots(sql: Sql, daysAhead = 14, minNoticeHours = 3) {
+  await sql`update consultations set status = 'cancelled' where status = 'pending_payment' and created_at < now() - interval '20 minutes'`;
+  const docs = await sql<{ id: string; weekly_hours: Record<string, [string, string][]>; slot_minutes: number }[]>`select id, weekly_hours, slot_minutes from doctors where active order by sort`;
+  const taken = await sql<{ doctor_id: string; slot_start: Date }[]>`select doctor_id, slot_start from consultations where status in ('pending_payment','confirmed') and slot_start > now()`;
+  const busy = new Set(taken.map((t) => `${t.doctor_id}|${t.slot_start.toISOString()}`));
+  const earliest = Date.now() + minNoticeHours * 3600_000;
+  const byDay = new Map<string, Slot[]>();
+  const nowIst = new Date(Date.now() + IST * 60_000);
+  for (let d = 0; d < daysAhead; d++) {
+    const day = new Date(Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate() + d));
+    const key = day.toISOString().slice(0, 10);
+    const seen = new Set<number>();
+    const list: Slot[] = [];
+    for (const doc of docs) {
+      for (const [from, to] of doc.weekly_hours?.[DAYS[day.getUTCDay()]] || []) {
+        const [fh, fm] = from.split(':').map(Number), [th, tm] = to.split(':').map(Number);
+        for (let m = fh * 60 + fm; m + doc.slot_minutes <= th * 60 + tm; m += doc.slot_minutes) {
+          const utc = day.getTime() + (m - IST) * 60_000;
+          if (utc < earliest || seen.has(utc) || busy.has(`${doc.id}|${new Date(utc).toISOString()}`)) continue;
+          seen.add(utc);
+          list.push({ start: new Date(utc).toISOString(), label: `${String(Math.floor(m / 60) % 12 || 12)}:${String(m % 60).padStart(2, '0')} ${m >= 720 ? 'pm' : 'am'}`, doctor_id: doc.id });
+        }
+      }
+    }
+    if (list.length) byDay.set(key, list.sort((a, b) => a.start.localeCompare(b.start)));
+  }
+  return byDay;
+}
+
+export async function confirmConsult(sql: Sql, c: { id: string; status: string; fee_paise: number }, p: RzpPayment) {
+  await upsertPayment(sql, { consultationId: c.id }, p);
+  const code = 'DOC' + crypto.randomBytes(3).toString('hex').toUpperCase();
+  const upd = await sql`update consultations set status = 'confirmed', credit_coupon = ${code} where id = ${c.id} and status in ('pending_payment','payment_failed') returning phone`;
+  if (!upd.length) return false;
+  await sql`insert into coupons (code, description, kind, value, min_order_paise, usage_limit, per_phone_limit, active)
+    values (${code}, 'Doctor call fee credit', 'fixed', ${c.fee_paise}, 0, 1, 1, true)`;
+  return true;
+}

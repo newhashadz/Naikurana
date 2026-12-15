@@ -1,0 +1,13 @@
+---
+import Site from '../layouts/Site.astro';
+import Icon from '../components/Icon.astro';
+Astro.response.status = 404;
+---
+<Site title="Page not found | Naikurana" robots="noindex, follow" canonical={null}>
+ <section class="notfound"><div class="wrap">
+  <p class="eyebrow"><Icon name="leaf" />404</p>
+  <h1>This page is not here</h1>
+  <p class="sub" style="margin:16px auto 28px;max-width:34em">It may have moved. Try one of these instead, or message us on WhatsApp.</p>
+  <div class="cta" style="justify-content:center"><a class="btn b-main" href="/shop/naikurana">Shop Naikurana</a><a class="btn b-line" href="/benefits">See the benefits</a><a class="btn b-line" href="/">Home</a></div>
+ </div></section>
+</Site>

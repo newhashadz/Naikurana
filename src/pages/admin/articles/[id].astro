@@ -1,0 +1,118 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { guard, has, postForm, f, fbool, done, actor, ip } from '../../../lib/admin';
+import { requireDb } from '../../../lib/db';
+import { audit } from '../../../lib/audit';
+import { check } from '../../../lib/compliance';
+import { afterPublish } from '../../../lib/publish';
+import { fmtDateTime, slugify } from '../../../lib/util';
+import { CATEGORIES, faqsToText, textToFaqs, sourcesToText, textToSources } from '../../../lib/articles';
+const s = guard(Astro, 'content.edit'); if (s instanceof Response) return s;
+const sql = requireDb();
+const id = String(Astro.params.id || '');
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return new Response('Not found', { status: 404 });
+const [a] = await sql<any[]>`select * from articles where id = ${id}`;
+if (!a) return new Response('Not found', { status: 404 });
+const here = `/admin/articles/${id}`; const me = actor(s);
+const view = a.draft ? { ...a, ...a.draft } : a;
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd) {
+  const act = f(fd, 'action');
+  if (act === 'unpublish' || act === 'archive' || act === 'discard') {
+    if (act !== 'discard' && !has(s, 'content.publish')) return done(Astro, here, 'Not allowed.', 'err');
+    if (act === 'discard') await sql`update articles set draft = null where id = ${id}`;
+    else await sql`update articles set status = ${act === 'archive' ? 'archived' : 'draft'}, updated_at = now() where id = ${id}`;
+    await audit(me, 'article_' + act, 'article', id, undefined, undefined, ip(Astro));
+    if (act !== 'discard') await afterPublish(['article:' + a.slug, 'articles'], []);
+    return done(Astro, here, act === 'discard' ? 'Unpublished changes discarded.' : 'Done. The article is no longer on the site.');
+  }
+  const body = String(fd.get('body_md') || '').slice(0, 60_000);
+  if (/<\s*(script|iframe|object|embed|style)\b|javascript:/i.test(body)) return done(Astro, here, 'Articles cannot contain scripts or embedded HTML.', 'err');
+  const data = {
+    title: f(fd, 'title', 140) || a.title, excerpt: f(fd, 'excerpt', 300), category: CATEGORIES.includes(f(fd, 'category')) ? f(fd, 'category') : a.category,
+    tags: f(fd, 'tags', 200).split(',').map((t) => t.trim()).filter(Boolean).slice(0, 8), author: f(fd, 'author', 80) || 'Naikurana team', reviewed_by: f(fd, 'reviewed_by', 120) || null,
+    cover_media_id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(f(fd, 'cover', 40)) ? f(fd, 'cover', 40) : null, body_md: body,
+    faqs: textToFaqs(String(fd.get('faqs') || '')), sources: textToSources(String(fd.get('sources') || '')),
+    related_page: f(fd, 'related_page', 120) || null, target_keyword: f(fd, 'keyword', 80) || null,
+    seo: { title: f(fd, 'seo_title', 80) || undefined, description: f(fd, 'seo_description', 200) || undefined },
+  };
+  const slug = a.status === 'published' ? a.slug : slugify(f(fd, 'slug', 90) || a.slug) || a.slug;
+  if (slug !== a.slug) { const [ex] = await sql`select 1 from articles where slug = ${slug} and id <> ${id}`; if (ex) return done(Astro, here, 'That address is already used.', 'err'); }
+  const comp = await check(data);
+  const live = a.status === 'published';
+  let msg = 'Saved.'; let ok = true; let publish = false; let status = a.status; let publishAt: Date | null = a.publish_at;
+  if (act === 'review' && !live) { status = 'in_review'; msg = 'Saved and sent for review.'; }
+  if (act === 'publish' || act === 'schedule') {
+    if (!has(s, 'content.publish')) return done(Astro, here, 'An admin publishes articles.', 'err');
+    if (comp.blocked.length) { ok = false; msg = `Saved but NOT published: remove ${comp.blocked.map((b) => `"${b.term}"`).join(', ')} first. Food supplements cannot claim to treat or cure.`; }
+    else if (a.origin === 'ai' && !data.reviewed_by) { ok = false; msg = 'Saved. AI drafts need a named human reviewer (fill in "Reviewed by") before publishing.'; }
+    else if (data.body_md.split(/\s+/).length < 250) { ok = false; msg = 'Saved. The article is too short to publish (under 250 words).'; }
+    else if (act === 'schedule') {
+      const when = new Date(f(fd, 'publish_at', 40));
+      if (isNaN(+when) || +when < Date.now() + 60_000) return done(Astro, here, 'Pick a time in the future.', 'err');
+      publishAt = when; msg = `Scheduled for ${fmtDateTime(when)}.`; if (!live) status = 'in_review';
+    } else publish = true;
+  }
+  await sql`insert into article_revisions (article_id, data, created_by) values (${id}, ${sql.json({ ...view, draft: undefined } as any)}, ${s.user.email})`;
+  if (publish) {
+    await sql`update articles set ${sql({ ...data, tags: data.tags, faqs: sql.json(data.faqs) as any, sources: sql.json(data.sources) as any, seo: sql.json(data.seo) as any })}, slug = ${slug}, draft = null, status = 'published', publish_at = null,
+      published_at = coalesce(published_at, now()), updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+    msg = 'Published.';
+  } else if (live) {
+    await sql`update articles set draft = ${sql.json(data as any)}, publish_at = ${publishAt}, updated_by = ${s.user.email} where id = ${id}`;
+    msg += ' The live article is unchanged until you publish.';
+  } else {
+    await sql`update articles set ${sql({ ...data, faqs: sql.json(data.faqs) as any, sources: sql.json(data.sources) as any, seo: sql.json(data.seo) as any })}, slug = ${slug}, draft = null, status = ${status}, publish_at = ${publishAt}, updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+  }
+  await sql`delete from article_revisions where article_id = ${id} and id not in (select id from article_revisions where article_id = ${id} order by created_at desc limit 20)`;
+  await audit(me, 'article_' + (act || 'save'), 'article', id, { status: a.status }, { status: publish ? 'published' : status }, ip(Astro));
+  if (publish) await afterPublish(['article:' + slug, 'articles'], ['/learn/' + slug, '/learn']);
+  if (ok && comp.review.length) msg += ` Please double-check: ${comp.review.join(', ')}.`;
+  if (ok && comp.blocked.length) { ok = false; msg += ` It contains words we cannot use (${comp.blocked.map((b) => b.term).join(', ')}).`; }
+  return done(Astro, here, msg, ok ? 'ok' : 'err');
+}
+const comp = await check({ title: view.title, body: view.body_md, faqs: view.faqs, excerpt: view.excerpt });
+const words = String(view.body_md || '').split(/\s+/).filter(Boolean).length;
+const LBL: Record<string, string> = { draft: 'Draft', in_review: 'Waiting for review', published: 'Live', archived: 'Archived' };
+const pages = await sql<any[]>`select slug, title from pages where status = 'published' order by slug`;
+---
+<Admin title={`Article: ${view.title}`} wide>
+ <a slot="actions" class="btn ghost sm" href={`/learn/${a.slug}?preview=1`} target="_blank" rel="noopener">Preview</a>
+ <p class="muted" style="margin-top:-6px"><span class={`pill ${a.status}`}>{LBL[a.status]}</span>{a.origin === 'ai' && <span class="pill" style="margin-left:6px">AI draft, needs human review</span>} · {words} words{a.draft && <b style="color:var(--amber)"> · unpublished changes</b>} · <code>/learn/{a.slug}</code></p>
+ {(comp.blocked.length > 0 || comp.review.length > 0) && <div class="card"><h2>Wording check</h2><ul class="issues">{comp.blocked.map((b) => <li class="bad">Not allowed: <b>{b.term}</b> in “…{b.sample}…”</li>)}{comp.review.map((t) => <li class="warn">Double-check: <b>{t}</b></li>)}</ul></div>}
+ <form method="post" class="f"><input type="hidden" name="_csrf" value={s.csrf} />
+  <div class="grid2"><div>
+   <section class="card">
+    <div class="fld"><label>Title</label><input name="title" value={view.title} required /></div>
+    <div class="fld"><label>Short summary (shown in lists and Google)</label><textarea name="excerpt" rows="2" data-count="160">{view.excerpt}</textarea></div>
+    <div class="fld"><label>Article (Markdown: ## heading, **bold**, - list, [link](/benefits/mens-health))</label><textarea name="body_md" rows="28" style="font:14px/1.5 ui-monospace,monospace">{view.body_md}</textarea></div>
+    <div class="fld"><label>Questions and answers (blank line between each)</label><textarea name="faqs" rows="8" placeholder={'Q: How long before I notice anything?\nA: Most people give it 8 to 12 weeks.'}>{faqsToText(view.faqs)}</textarea></div>
+    <div class="fld"><label>Sources (one per line: title | https://link)</label><textarea name="sources" rows="4">{sourcesToText(view.sources)}</textarea></div>
+   </section></div>
+   <div>
+    <section class="card"><h2>Details</h2>
+     <div class="fld"><label>Address</label><input name="slug" value={a.slug} disabled={a.status === 'published'} /></div>
+     <div class="row"><div class="fld"><label>Category</label><select name="category">{CATEGORIES.map((c) => <option selected={c === view.category}>{c}</option>)}</select></div><div class="fld"><label>Tags</label><input name="tags" value={(view.tags || []).join(', ')} /></div></div>
+     <div class="fld"><label>Cover photo</label><input name="cover" value={view.cover_media_id || ''} data-pick /></div>
+     <div class="row"><div class="fld"><label>Author</label><input name="author" value={view.author} /></div><div class="fld"><label>Reviewed by</label><input name="reviewed_by" value={view.reviewed_by || ''} placeholder="Name, qualification" /></div></div>
+     <div class="fld"><label>Links to (main related page)</label><select name="related_page"><option value="">None</option>{pages.map((p) => <option value={'/' + p.slug} selected={view.related_page === '/' + p.slug}>{p.title}</option>)}</select></div>
+    </section>
+    <section class="card"><h2>Search</h2>
+     <div class="fld"><label>Main keyword</label><input name="keyword" value={view.target_keyword || ''} /></div>
+     <div class="fld"><label>Search title</label><input name="seo_title" value={view.seo?.title || ''} data-count="60" /></div>
+     <div class="fld"><label>Search description</label><textarea name="seo_description" rows="3" data-count="155">{view.seo?.description || ''}</textarea></div>
+    </section>
+    <section class="card"><h2>Publish</h2>
+     <div class="acts"><button class="btn ghost sm" name="action" value="save">Save</button>
+      {!has(s, 'content.publish') && <button class="btn sm" name="action" value="review">Send for review</button>}
+      {has(s, 'content.publish') && <button class="btn sm" name="action" value="publish" data-confirm="Publish this article?">Save and publish</button>}</div>
+     {has(s, 'content.publish') && <div class="acts" style="margin-top:10px"><input type="datetime-local" name="publish_at" style="width:auto" /><button class="btn ghost sm" name="action" value="schedule">Schedule</button></div>}
+     {a.publish_at && <p class="muted">Scheduled for {fmtDateTime(a.publish_at)}.</p>}
+     <div class="acts" style="margin-top:12px">{a.draft && <button class="btn ghost sm" name="action" value="discard" data-confirm="Throw away unpublished changes?">Discard changes</button>}
+      {has(s, 'content.publish') && a.status === 'published' && <button class="btn ghost sm" name="action" value="unpublish" data-confirm="Take this article off the site?">Unpublish</button>}
+      {has(s, 'content.publish') && a.status !== 'archived' && <button class="btn ghost sm" name="action" value="archive" data-confirm="Archive this article?">Archive</button>}</div>
+    </section>
+   </div></div>
+ </form>
+ <style is:global>.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:18px;align-items:start}@media(max-width:1000px){.grid2{grid-template-columns:1fr}}</style>
+</Admin>
