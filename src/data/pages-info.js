@@ -66,6 +66,22 @@ export const INFO_PAGES = [
     ],
   },
   {
+    slug: 'shop', template: 'info', status: 'published', system: true, page_code: 'PRD', title: 'Products',
+    seo: { title: 'Naikurana Products: Herbal Drink Packs, Gifts and Delivery', keyword: 'naikurana products', description: 'All Naikurana products in one place: the herbal health drink in 15-day to 3-month packs, gift packs, and delivery outside India.' },
+    blocks: [
+      { type: 'page_hero', eyebrow: 'Products', h1: 'Naikurana Products', intro: 'One honest product, made from the seeds we grow on our own farm in Kannur. Choose the pack that suits your family.', primary: L('See Naikurana', '/shop/naikurana'), secondary: L('Compare packs', '/shop/compare-packs') },
+      { type: 'product_card', heading: 'Naikurana herbal health drink', sub: 'De-haired, processed Naikurana seed powder. Two warm cups a day, in milk or warm water.', default_sku: 'NKR-090' },
+      { type: 'cards', heading: 'More ways to buy', items: [
+        { icon: 'rupee', title: 'Compare packs and prices', text: 'Price per day for every pack, and a family calculator.', url: '/shop/compare-packs' },
+        { icon: 'gift', title: 'Gift a pack', text: 'Send Naikurana to your parents or family, with a note from you.', url: '/gift' },
+        { icon: 'truck', title: 'Order from abroad', text: 'Living in the Gulf or elsewhere? Ask us about delivery to your country.', url: '/international' },
+        { icon: 'flask', title: 'Lab reports', text: 'Check the L-DOPA and protein results for each batch.', url: '/quality' },
+      ] },
+      { type: 'dosage' },
+      { type: 'proof_rail' },
+    ],
+  },
+  {
     slug: 'shop/compare-packs', template: 'info', status: 'published', system: true, page_code: 'CMP', title: 'Compare packs',
     seo: { title: 'Naikurana Price: Compare Packs and Price per Day', keyword: 'naikurana price', description: 'Compare Naikurana packs: 15 days, 1 month, 45 days and 3 months. Price per day, best for, and a family calculator.' },
     blocks: [

@@ -5,6 +5,8 @@ import { requireDb } from '../../lib/db';
 import { audit } from '../../lib/audit';
 import { purge } from '../../lib/cache';
 import { rupees, fmtDateTime } from '../../lib/util';
+import { check } from '../../lib/compliance';
+import { DETAIL_KEYS } from '../../lib/content';
 const s = guard(Astro, ['products.edit', 'stock.edit', 'prices.request', 'prices.approve']); if (s instanceof Response) return s;
 const sql = requireDb();
 const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
@@ -48,7 +50,13 @@ if (fd) {
   }
   if (act === 'product' && has(s, 'products.edit')) {
     const images = f(fd, 'images', 1000).split(',').map((x) => x.trim()).filter(Boolean).slice(0, 8);
-    await sql`update products set name = ${f(fd, 'name', 80)}, subtitle = ${f(fd, 'subtitle', 200)}, category_line = ${f(fd, 'category_line', 80)}, images = ${sql.json(images)}, updated_at = now() where slug = 'naikurana'`;
+    const description = f(fd, 'description', 1500);
+    const [cur] = await sql<any[]>`select details from products where slug = 'naikurana'`;
+    const details = { ...(cur?.details || {}) } as Record<string, unknown>;
+    for (const k of DETAIL_KEYS) details[k[0]] = f(fd, 'd_' + k[0], 300);
+    const comp = await check({ title: description, seo: {}, blocks: [{ type: 'richtext', body: description + ' ' + DETAIL_KEYS.map((k) => details[k[0]]).join(' ') }] });
+    if (comp.blocked.length) return done(Astro, '/admin/products', `Not saved: the description uses words we cannot use for a food supplement (${comp.blocked.map((b) => b.term).join(', ')}).`, 'err');
+    await sql`update products set name = ${f(fd, 'name', 80)}, subtitle = ${f(fd, 'subtitle', 200)}, category_line = ${f(fd, 'category_line', 80)}, description = ${description}, details = ${sql.json(details as any)}, images = ${sql.json(images)}, updated_at = now() where slug = 'naikurana'`;
     await audit(me, 'product_update', 'product', 'naikurana', undefined, { images }, ip(Astro)); purge(['site']).catch(() => {});
     return done(Astro, '/admin/products', 'Product saved.');
   }
@@ -79,6 +87,10 @@ const H = (name: string, value: string) => ({ name, value });
   <div class="row"><div class="fld"><label>Name</label><input name="name" value={p.name} /></div><div class="fld"><label>Category line</label><input name="category_line" value={p.category_line} /></div></div>
   <div class="fld"><label>Subtitle</label><input name="subtitle" value={p.subtitle || ''} /></div>
   <div class="fld"><label>Gallery photos (media names or ids, comma separated, first is the main photo)</label><input name="images" id="pimg" value={(p.images || []).join(', ')} placeholder="box, seeds, pod, farm, founders" /><small>Use the Media library to upload. Replace "box" with the real box photo once it is ready.</small></div>
+  <div class="fld"><label>Short description (shown on the product page and to Google)</label><textarea name="description" rows="3" data-count="300">{p.description || ''}</textarea></div>
+  <h3 style="margin:8px 0 4px">Product details</h3><p class="muted" style="margin:0 0 8px">Shown as a details table on the product page. Anything left empty or still in [SQUARE BRACKETS] is hidden from buyers.</p>
+  <div class="row">{DETAIL_KEYS.slice(0, 3).map(([k, l]) => <div class="fld"><label>{l}</label><input name={'d_' + k} value={String(p.details?.[k] ?? '')} /></div>)}</div>
+  <div class="row">{DETAIL_KEYS.slice(3).map(([k, l]) => <div class="fld"><label>{l}</label><input name={'d_' + k} value={String(p.details?.[k] ?? '')} /></div>)}</div>
   <div><button class="btn sm">Save</button> <a class="btn ghost sm" href="/admin/pages">Edit the rest of the product page</a></div></form></section>}
  <section class="card"><h2>Recent stock moves</h2><div class="tw"><table class="t"><thead><tr><th>When</th><th>Pack</th><th>Change</th><th>Why</th><th>By</th></tr></thead><tbody>{moves.map((m) => <tr><td class="nowrap">{fmtDateTime(m.at)}</td><td>{m.sku}</td><td>{m.delta > 0 ? '+' : ''}{m.delta}</td><td>{m.reason}{m.batch_no && ` · ${m.batch_no}`}</td><td class="muted">{m.by_label.split(' <')[0]}</td></tr>)}</tbody></table></div></section>
 </Admin>

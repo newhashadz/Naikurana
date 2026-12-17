@@ -61,6 +61,13 @@ export const CORE_PAGES = [
         seed_title: 'The seeds', seed_text: 'Open the pod and you find glossy seeds, marked with a pattern much like a quail egg. These seeds are what we use.', seed_image: 'seeds',
         grow_title: 'Where it grows', grow_text: "Across the warm tropical belt of the world. Plants from tropical hilly land, like the slopes of Kerala's Western Ghats, are known for the richest seed. Our farm in Kannur sits on exactly this kind of land.", grow_image: 'farm',
         name_title: 'Why the name Naikurana?', name_text: "The hairs on the pod lie flat like a dog's fur. In Malayalam, *nāy* means dog, and so the plant came to be called Naikurana. Our seeds are carefully de-haired, so the hairs never reach your cup." },
+      { type: 'scroll_story', heading: 'From our vine to your cup', sub: 'Scroll slowly. Follow one pod on its way to you.', items: [
+        { title: 'It grows on our farm', text: 'Naikurana climbs the trellis on our land in Kannur. The pods hang in bunches and ripen in the sun.', pod: '1' },
+        { title: 'Picked when ripe', text: 'We pick the pods by hand once they are mature and dry, then open them to take out the seeds.', pod: '3' },
+        { title: 'Cleaned and de-haired', text: 'The fine hairs of the pod never reach your pack. Only cleaned, de-haired seeds are used.', pod: '4' },
+        { title: 'Tested in the lab', text: 'Each batch is checked for natural L-DOPA and protein. You can see the reports on our [Quality page](/quality).', pod: '6' },
+        { title: 'Into your warm cup', text: 'Stir it into boiled milk or warm water, once in the morning and once at night.', pod: '2' },
+      ] },
       { type: 'five', heading: 'One natural supplement for five parts of your life', sub: 'What families have valued Naikurana for, for generations.' },
       { type: 'family', heading: 'Everyone in the family can take it', sub: 'Naikurana is not just for one problem or one person. It is a daily health drink that men, women, elderly parents and children (in a smaller serving) can all take.', tint: true },
       { type: 'benefit_grid', anchor: 'benefits', dark: true, eyebrow: 'For men', heading: "Men's health, strength and vitality", sub: 'The reasons most men first look for Naikurana, explained simply.',

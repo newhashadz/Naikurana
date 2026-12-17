@@ -20,22 +20,29 @@ doctor booking, blog with an AI draft writer, and an admin panel with staff role
 | Cookieless first-party analytics (page views, add to cart, checkout, WhatsApp clicks, search sources) | `src/pages/api/events.ts`, Admin → Dashboard |
 | Animations: scroll reveals, curtain photo reveal, sprouting icons, family dial, slow drifting pod shapes on the home page; all off for "reduce motion" and Save-Data | `src/styles/home.css`, `public/js/site.js` |
 
+## Motion (v3)
+- **Wandering pods** (homepage): the six hand-drawn pod sprigs from `public/img/pods/` walk down the screen on random, ant-like paths as the visitor scrolls, turning as they go. They keep to the page margins on wide screens, fade in and out, and move only when the page scrolls. Settings → Animations.
+- **Scroll story** (homepage section "From our vine to your cup"): the section pins while you scroll; one pod walks a drawn trail and the five steps change as it passes each stop. Editable in Pages → Home → "Home: scroll story". Without JavaScript, or for visitors who ask their device for less motion, it shows as a plain list.
+- **Settling images and headings** on all pages use the browser's own scroll timeline (no extra script). Older browsers keep the simple fade-in.
+- Everything respects "reduce motion" and Save-Data, and moves only `transform` and `opacity`.
+
 ## Admin (`/admin`)
 | Screen | What it does | Who |
 |---|---|---|
 | Dashboard | sales, visitors, conversion, things needing attention | everyone except doctors |
 | Orders | search, status (packed, shipped with tracking), cancel with restock, Razorpay refund, CSV export, notes | ops, finance, support, admin |
-| Products and stock | pack names, badges, stock in/out with batch, low-stock alerts; **price changes need a second person to approve** | admin, owner (stock: ops) |
-| Coupons, Customers, Leads | discount codes with limits; customer list with repeat rate; messages and guide sign-ups | finance, support, admin |
+| Products and stock | pack names, badges, product description and details table (ingredients, serving, net quantity, shelf life, storage), gallery photos, stock in/out with batch, low-stock alerts; **price changes need a second person to approve** | admin, owner (stock: ops) |
+| Coupons, Customers, Enquiries | discount codes with limits; customer list with repeat rate; every enquiry (contact form, popups, guide, international, back-in-stock) with a red count of new ones in the menu | finance, support, admin |
 | Pages | visual section editor (add, reorder, duplicate, hide), photo picker, SEO fields with length counters, preview, versions with restore, schedule. Edits to a live page stay as a draft until published. | editor (save, send for review), admin (publish) |
 | Wording check | every save is checked against the banned-words list from the compliance docs; blocked words stop publishing. Benefit and policy pages also need the **owner's legal OK** on each change. | automatic; owner gives legal OK |
+| Hero images | every page's top photo in one list: pick from the library or upload, then publish in one click (a photo swap keeps the legal OK) | editor (saves as a change), admin (publish) |
 | Articles | Markdown editor, FAQs, sources, cover photo, schedule | editor, admin |
 | AI blog writer | topic queue, "suggest topics", "write now"; Claude writes drafts only, checked for banned words, a named human reviewer is required before publishing | editor, admin |
 | Media library | upload JPG/PNG/WebP (resized to 3 WebP sizes, location data removed), alt text required, site-wide photo slots (farm, founders, box) | editor, admin |
 | Popups, announcement bar, reviews, redirects, doctors, lab batches, banned words | simple list editors | by role |
 | SEO health | score, set-up checklist, page-by-page fixes, keyword map, search and AI-assistant visits | editor, admin |
-| Settings | business details, social links, shipping rates, checkout text, dosage card, chat button, analytics IDs, consultations | admin |
-| Staff and roles, Audit log | 8 roles; two-step sign-in required for owner, admin and finance; every change, export, refund and data reveal is logged | owner |
+| Settings | business details, social links (YouTube, Facebook, Instagram, Pinterest, LinkedIn: header and footer on/off), animations (wandering pods on/off, count, opacity; scroll story on/off), shipping rates, checkout text, dosage card, chat button, analytics IDs, consultations | admin |
+| Users and roles, Audit log | add staff logins, set role, reset password, block access; 8 roles; two-step sign-in required for owner, admin and finance; every change, export, refund and data reveal is logged | owner |
 
 Roles: **owner** (everything + legal OK), **admin**, **editor** (content), **ops** (orders and stock), **finance** (refunds, coupons, exports), **support** (orders, customers, leads, consultations), **viewer** (dashboard), **doctor** (own consultations only).
 

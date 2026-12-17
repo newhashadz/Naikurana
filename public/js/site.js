@@ -98,6 +98,90 @@
     if (grow && grow.offsetParent !== null) { const p = Math.min(1, Math.max(0, y / H)); gp.style.strokeDashoffset = (1 - p).toFixed(4); grow.classList.toggle('on', y > vh * .5); tip.style.setProperty('--gy', (p * grow.clientHeight - 8).toFixed(1) + 'px'); } };
   addEventListener('scroll', () => { if (!tk) tk = requestAnimationFrame(frame); }, { passive: true }); addEventListener('resize', frame); frame();
 
+  /* ---------- shared smooth ticker: runs only while something is still settling ---------- */
+  const tickers = new Set(); let running = 0;
+  const loop = () => { let busy = false; tickers.forEach((f) => { if (f()) busy = true; }); running = busy ? requestAnimationFrame(loop) : 0; };
+  const kick = () => { if (!running) running = requestAnimationFrame(loop); };
+  const lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const angLerp = (a, b, k) => { const d = ((b - a + 540) % 360) - 180; return a + d * k; };
+
+  /* ---------- scroll story: pinned section, one pod walks the trail through the steps ---------- */
+  if (!rm) $$('.story[data-story]').forEach((st) => {
+    st.classList.add('live');
+    const fg = st.querySelector('.tr-fg'), svg = st.querySelector('.trail'), stage = st.querySelector('.story-stage'), walker = st.querySelector('.walker');
+    const pods = $$('.wp', st), steps = $$('.st', st), dots = $$('.story-dots i', st), n = steps.length;
+    const L = fg.getTotalLength(), stops = [];
+    for (let i = 0; i < n; i++) { const p = fg.getPointAtLength((i / Math.max(1, n - 1)) * L), c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', 7); svg.append(c); stops.push(c); }
+    let cur = 0, ang = 0, idx = -1;
+    const target = () => { const r = st.getBoundingClientRect(), span = st.offsetHeight - innerHeight; return span > 0 ? clamp(-r.top / span, 0, 1) : 0; };
+    const draw = () => {
+      const t = target(); cur = Math.abs(t - cur) < .0004 ? t : lerp(cur, t, .12);
+      fg.style.strokeDashoffset = (1 - cur).toFixed(4);
+      const sx = stage.clientWidth / 400, sy = stage.clientHeight / 600, len = cur * L;
+      const a = fg.getPointAtLength(len), b = fg.getPointAtLength(Math.min(L, len + 6)), c0 = fg.getPointAtLength(Math.max(0, len - 6));
+      const head = Math.atan2((b.y - c0.y) * sy, (b.x - c0.x) * sx) * 180 / Math.PI - 90;
+      const gait = Math.sin(len * .22) * 6; // the little side-to-side of an ant's walk
+      ang = angLerp(ang, clamp(head, -38, 38) + gait, .18);
+      walker.style.transform = `translate(${(a.x * sx - walker.offsetWidth / 2).toFixed(1)}px,${(a.y * sy - walker.offsetHeight * .45).toFixed(1)}px) rotate(${ang.toFixed(2)}deg)`;
+      const i = Math.round(cur * (n - 1));
+      if (i !== idx) { idx = i; steps.forEach((e, j) => e.classList.toggle('on', j === i)); pods.forEach((e, j) => e.classList.toggle('on', j === i)); dots.forEach((e, j) => e.classList.toggle('on', j === i)); }
+      stops.forEach((c, j) => c.classList.toggle('past', cur >= j / Math.max(1, n - 1) - .002));
+      return Math.abs(t - cur) > .0004;
+    };
+    tickers.add(() => { const r = st.getBoundingClientRect(); return r.bottom > -50 && r.top < innerHeight + 50 ? draw() : false; });
+    addEventListener('resize', kick); requestAnimationFrame(draw);
+  });
+
+  /* ---------- wandering pods (home): each walks an ant-like path down the screen as you scroll ---------- */
+  const wd = $('#wander');
+  if (wd && !rm && !saveData) {
+    const small = innerWidth < 720, N = clamp(+(wd.dataset.n || 6), 0, 8), count = small ? Math.min(3, N) : N, O = clamp(+(wd.dataset.o || .22), .05, .4) * (small ? .6 : 1);
+    const seed0 = (Math.random() * 1e9) >>> 0;
+    const rng = (seed) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    let vw = innerWidth, vh = innerHeight, lanes = [];
+    const setLanes = () => { vw = innerWidth; vh = innerHeight; const g = (vw - 1200) / 2;
+      lanes = g >= 96 ? [[0, g + 70], [vw - g - 70, vw]] : [[0, vw]]; };
+    setLanes();
+    // an ant walk in a unit box: mostly downward, small random turns, now and then a sharper turn
+    const walk = (seed) => { const r = rng(seed); let x = .15 + r() * .7, y = -.18, th = Math.PI / 2 + (r() - .5) * 1.2; const pts = [[x, y]];
+      while (y < 1.18 && pts.length < 400) { th += (r() - .5) * .8; if (r() < .1) th += (r() - .5) * 2.4; th = clamp(th, .14 * Math.PI, .86 * Math.PI);
+        x += Math.cos(th) * .05; y += Math.sin(th) * .035; if (x < 0 || x > 1) { th = Math.PI - th; x = clamp(x, 0, 1); } pts.push([x, y]); }
+      const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      return { pts, cum, len: cum.at(-1) }; };
+    const at = (P, f) => { const d = f * P.len; let i = 1; while (i < P.cum.length - 1 && P.cum[i] < d) i++;
+      const k = (d - P.cum[i - 1]) / Math.max(1e-6, P.cum[i] - P.cum[i - 1]), p0 = P.pts[Math.max(0, i - 2)], p1 = P.pts[i - 1], p2 = P.pts[i], p3 = P.pts[Math.min(P.pts.length - 1, i + 1)];
+      const cr = (a, b, c, e) => .5 * (2 * b + (-a + c) * k + (2 * a - 5 * b + 4 * c - e) * k * k + (-a + 3 * b - 3 * c + e) * k * k * k); // Catmull-Rom
+      return [cr(p0[0], p1[0], p2[0], p3[0]), cr(p0[1], p1[1], p2[1], p3[1])]; };
+    const R0 = rng(seed0), pods = [];
+    for (let i = 0; i < count; i++) {
+      const im = new Image(); im.src = `/img/pods/pod-${(i % 6) + 1}.svg`; im.alt = ''; im.decoding = 'async';
+      const w = small ? 44 + R0() * 14 : 70 + R0() * 34; im.width = Math.round(w); im.style.width = w.toFixed(0) + 'px'; wd.append(im);
+      pods.push({ im, w, lane: i % lanes.length, rate: 1.4 + R0() * 1.3, off: R0(), spin: (R0() < .5 ? -1 : 1) * (90 + R0() * 140), cache: new Map(), k: null, x: 0, y: 0, a: 0, o: 0 });
+    }
+    const path = (p, k) => { let P = p.cache.get(k); if (!P) { P = walk((seed0 + 7919 * pods.indexOf(p) + 104729 * (k + 50)) >>> 0); p.cache.set(k, P); if (p.cache.size > 12) p.cache.delete(p.cache.keys().next().value); } return P; };
+    const story = $('.story.live');
+    const tick = () => {
+      const H = Math.max(1, document.documentElement.scrollHeight - vh), u = scrollY / H; let busy = false;
+      let dim = 1; if (story) { const r = story.getBoundingClientRect(); if (r.top < vh * .5 && r.bottom > vh * .5) dim = .25; }
+      const top = .35 + .65 * Math.min(1, scrollY / (vh * .6));
+      for (const p of pods) {
+        const v = p.off + u * p.rate, k = Math.floor(v), f = v - k, P = path(p, k);
+        const [nx, ny] = at(P, f), [bx, by] = at(P, Math.min(1, f + .004));
+        const ln = lanes[p.lane % lanes.length], tx = ln[0] + nx * Math.max(0, ln[1] - ln[0] - p.w) , ty = ny * vh;
+        const head = Math.atan2((by - ny) * vh, (bx - nx) * (ln[1] - ln[0])) * 180 / Math.PI - 90, ta = head * .6 + f * p.spin;
+        const edge = clamp(Math.min((ny + .1) / .2, (1.1 - ny) / .2), 0, 1), to = O * edge * top * dim;
+        if (p.k !== k) { p.k = k; p.x = tx; p.y = ty; p.a = ta; } // new lap: start fresh at the top, no jump across the screen
+        p.x = lerp(p.x, tx, .14); p.y = lerp(p.y, ty, .14); p.a = angLerp(p.a, ta, .12); p.o = lerp(p.o, to, .16);
+        if (Math.abs(p.x - tx) + Math.abs(p.y - ty) > .3 || Math.abs(p.o - to) > .004) busy = true;
+        p.im.style.transform = `translate3d(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px,0) rotate(${p.a.toFixed(1)}deg)`; p.im.style.opacity = p.o.toFixed(3);
+      }
+      return busy;
+    };
+    tickers.add(tick); addEventListener('resize', () => { setLanes(); kick(); }, { passive: true });
+    const sweep = () => { pods.forEach((p) => { p.k = null; }); kick(); }; sweep();
+  }
+  addEventListener('scroll', kick, { passive: true });
+
   /* ---------- on-site nudges, loaded after the page is idle ---------- */
   if (!/^\/(admin|checkout|order)/.test(location.pathname)) {
     const start = () => import('/js/nudges.js').then((m) => m.run({ ev, cart, say, sid })).catch(() => {});

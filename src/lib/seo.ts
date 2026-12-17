@@ -6,14 +6,14 @@ import type { Page, Article, Product, Variant } from './content';
 const abs = (u: string) => (u.startsWith('http') ? u : siteUrl() + u);
 
 export const LABELS: Record<string, string> = {
-  benefits: 'Benefits', science: 'Science', shop: 'Shop', learn: 'Articles', policies: 'Policies', lp: 'Offers', quality: 'Quality', consult: 'Ask a doctor',
+  benefits: 'Benefits', science: 'Science', shop: 'Products', learn: 'Articles', policies: 'Policies', lp: 'Offers', quality: 'Quality', consult: 'Ask a doctor',
 };
 export function crumbsFor(slug: string, title: string): [string, string][] {
   const parts = slug.split('/').filter(Boolean);
   const out: [string, string][] = [['Home', '/']];
   let acc = '';
   // Intermediate crumbs only link to sections that have a real page.
-  const HUB: Record<string, string | null> = { benefits: '/benefits', learn: '/learn', science: '/benefits', shop: '/shop/naikurana', quality: '/quality', consult: '/consult', policies: null, lp: null, order: null };
+  const HUB: Record<string, string | null> = { benefits: '/benefits', learn: '/learn', science: '/benefits', shop: '/shop', quality: '/quality', consult: '/consult', policies: null, lp: null, order: null };
   parts.forEach((p, i) => {
     acc += '/' + p;
     if (i === parts.length - 1) { out.push([title, acc]); return; }
@@ -45,7 +45,7 @@ export function productLd(product: Product, variants: Variant[], rating?: { avg:
   const valid = new Date(Date.now() + 180 * 864e5).toISOString().slice(0, 10);
   return {
     '@type': 'ProductGroup', '@id': url + '#product', name: product.name, url, brand: { '@type': 'Brand', name: 'Naikurana' },
-    description: 'Herbal food supplement and health drink made from Naikurana (Mucuna pruriens, velvet bean) seed grown on our farm in Kannur, Kerala.',
+    description: product.description || 'Herbal food supplement and health drink made from Naikurana (Mucuna pruriens, velvet bean) seed grown on our farm in Kannur, Kerala.',
     image: [abs('/img/box-800.webp'), abs('/img/seeds-800.webp')], productGroupID: 'NKR', variesBy: 'https://schema.org/size',
     manufacturer: { '@id': siteUrl() + '/#org' }, countryOfOrigin: 'IN',
     ...(rating && rating.n >= 5 ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: rating.avg.toFixed(1), reviewCount: rating.n } } : {}),

@@ -20,7 +20,14 @@ const og = p.ogImage ? (p.ogImage.startsWith('http') ? p.ogImage : base + p.ogIm
 const ann = p.landing ? [] : await getAnnouncements();
 const wa = waLink(s.site.whatsapp, p.waCode || 'WEB');
 const socials = Object.entries(s.social).filter(([, v]) => (v as { url?: string }).url) as [string, { url: string; header: boolean; footer: boolean }][];
-const brandIcon = (k: string) => (['youtube', 'instagram', 'facebook'].includes(k) ? k : null);
+const SOC_ORDER = ['youtube', 'facebook', 'instagram', 'pinterest', 'linkedin'];
+const brandIcon = (k: string) => (SOC_ORDER.includes(k) ? k : null);
+const SOC_LABEL: Record<string, string> = { youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', pinterest: 'Pinterest', linkedin: 'LinkedIn' };
+const socOrdered = SOC_ORDER.map((k) => socials.find(([x]) => x === k)).filter(Boolean) as typeof socials;
+const socHead = socOrdered.filter(([, v]) => v.header);
+const socFoot = socOrdered.filter(([, v]) => v.footer);
+const motion = (s as any).motion || {};
+const wander = !!p.home && motion.wandering_pods !== false && Math.max(0, Math.min(8, +motion.wandering_pods_count || 0)) > 0;
 const hideChat = (s.chat.hide_on || '').split(',').map((x: string) => x.trim()).filter(Boolean).some((x: string) => path.startsWith(x));
 const org = {
   '@type': 'Organization', '@id': base + '/#org', name: s.site.brand_full, url: base + '/', logo: base + '/img/logo-green-300.webp',
@@ -76,7 +83,8 @@ const year = new Date().getFullYear();
     <a class="logo" href="/" aria-label={`${s.site.brand_full}, home`}><img src="/img/logo-green-300.webp" alt={s.site.brand_full} width="300" height="69" /></a>
     <div class="hd-r"><a class="btn b-wa" href={wa} target="_blank" rel="noopener" data-ev="wa_click"><Icon brand name="whatsapp" />WhatsApp</a></div>
   </div></header>
-) : (
+) : (<>
+{socHead.length > 0 && <div class="util"><div class="wrap"><p><a href={`tel:${s.site.phone_e164}`}><Icon name="i-phone" />{s.site.phone_display}</a><a href="/track"><Icon name="i-truck" />Track your order</a></p><div class="soc" aria-label="Naikurana on social media">{socHead.map(([k, v]) => <a href={v.url} target="_blank" rel="noopener me" aria-label={`Naikurana on ${SOC_LABEL[k]} (opens in a new tab)`} title={SOC_LABEL[k]}><Icon brand name={k} /></a>)}</div></div></div>}
 <header class="hd" id="hd">
  <div class="wrap">
   <a class="logo" href="/" aria-label={`${s.site.brand_full}, home`}><img src="/img/logo-green-300.webp" alt={s.site.brand_full} width="300" height="69" /></a>
@@ -87,6 +95,8 @@ const year = new Date().getFullYear();
       <div><p class="gh">For men</p>{NAV.benefits.men.map(([t, u]) => <a href={u}>{t}</a>)}</div>
       <div><p class="gh">For everyone</p>{NAV.benefits.all.map(([t, u]) => <a href={u}>{t}</a>)}<a class="all" href="/benefits">All benefits</a></div>
      </div></li>
+    <li><a class="tl" href="/shop" aria-haspopup="true">Products<Icon name="i-chevron-down" /></a>
+     <div class="dd">{NAV.products.map(([t, u]) => <a href={u}>{t}</a>)}</div></li>
     <li><a class="tl" href="/how-to-use">How to take</a></li>
     <li><a class="tl" href="/consult">Ask a doctor</a></li>
     <li><button class="tl" type="button" aria-haspopup="true">Our story<Icon name="i-chevron-down" /></button>
@@ -97,7 +107,6 @@ const year = new Date().getFullYear();
    </ul>
   </nav>
   <div class="hd-r">
-   {socials.filter(([k, v]) => v.header && brandIcon(k)).length > 0 && <div class="soc">{socials.filter(([k, v]) => v.header && brandIcon(k)).map(([k, v]) => <a href={v.url} target="_blank" rel="noopener me" aria-label={`Naikurana on ${k}`}><Icon brand name={k} /></a>)}</div>}
    <a class="cart" href="/cart" aria-label="Cart"><Icon name="i-shopping-bag" /><b id="cc">0</b></a>
    <a class="btn b-main" href={p.home ? '#shop' : '/shop/naikurana'}>Shop now</a>
    <button class="mb" id="mb" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Open menu"><Icon name="i-menu" /></button>
@@ -105,6 +114,7 @@ const year = new Date().getFullYear();
  </div>
  <nav class="mnav" id="mnav" aria-label="Mobile"><div class="wrap">
   <a class="btn b-main" href="/shop/naikurana">Shop now</a>
+  <details><summary>Products<Icon name="i-chevron-down" /></summary>{NAV.products.map(([t, u]) => <a href={u}>{t}</a>)}</details>
   <details><summary>Benefits<Icon name="i-chevron-down" /></summary>{[...NAV.benefits.men, ...NAV.benefits.all].map(([t, u]) => <a href={u}>{t}</a>)}<a href="/benefits">All benefits</a></details>
   <a class="row" href="/how-to-use">How to take</a>
   <a class="row" href="/consult">Ask a doctor</a>
@@ -112,9 +122,10 @@ const year = new Date().getFullYear();
   <details><summary>Learn<Icon name="i-chevron-down" /></summary>{NAV.learn.map(([t, u]) => <a href={u}>{t}</a>)}</details>
   <a class="row" href="/contact">Contact</a>
   <a class="row" href="/track">Track your order</a>
+  {socFoot.length > 0 && <div class="soc">{socFoot.map(([k, v]) => <a href={v.url} target="_blank" rel="noopener me" aria-label={`Naikurana on ${SOC_LABEL[k]}`}><Icon brand name={k} /></a>)}</div>}
  </div></nav>
 </header>
-)}
+</>)}
 
 <main id="main"><slot /></main>
 
@@ -123,9 +134,9 @@ const year = new Date().getFullYear();
   {!p.landing && (
   <div class="fgrid">
    <div class="fbrand"><img src="/img/logo-white-300.webp" width="300" height="69" loading="lazy" alt={s.site.brand_full} /><p>Naikurana™ by {s.site.legal_entity}. {s.site.descriptor}</p>
-    {socials.filter(([, v]) => v.footer && true).length > 0 && <div class="soc">{socials.filter(([k, v]) => v.footer && brandIcon(k)).map(([k, v]) => <a href={v.url} target="_blank" rel="noopener me" aria-label={k}><Icon brand name={k} /></a>)}</div>}</div>
+    {socFoot.length > 0 && <div class="soc">{socFoot.map(([k, v]) => <a href={v.url} target="_blank" rel="noopener me" aria-label={`Naikurana on ${SOC_LABEL[k]}`} title={SOC_LABEL[k]}><Icon brand name={k} /></a>)}</div>}</div>
    <div><h3>Benefits</h3><ul><li><a href="/benefits">Whole family</a></li>{[...NAV.benefits.men, ...NAV.benefits.all.slice(0, 4)].map(([t, u]) => <li><a href={u}>{t}</a></li>)}</ul></div>
-   <div><h3>Shop</h3><ul><li><a href="/shop/naikurana">Naikurana</a></li><li><a href="/shop/compare-packs">Compare packs</a></li><li><a href="/gift">Gift a pack</a></li><li><a href="/track">Track order</a></li><li><a href="/international">Order from abroad</a></li></ul></div>
+   <div><h3>Products</h3><ul><li><a href="/shop">All products</a></li><li><a href="/shop/naikurana">Naikurana</a></li><li><a href="/shop/compare-packs">Compare packs</a></li><li><a href="/gift">Gift a pack</a></li><li><a href="/track">Track order</a></li><li><a href="/international">Order from abroad</a></li></ul></div>
    <div><h3>About and help</h3><ul>{NAV.story.slice(0, 4).map(([t, u]) => <li><a href={u}>{t}</a></li>)}<li><a href="/consult">Ask a doctor</a></li><li><a href="/how-to-use">How to take</a></li><li><a href="/faq">FAQ</a></li><li><a href="/learn">Articles</a></li><li><a href="/contact">Contact</a></li></ul></div>
    <div><h3>Grow</h3><ul><li><a href="/how-to-grow-naikurana">How to grow Naikurana</a></li></ul></div>
   </div>
@@ -140,6 +151,7 @@ const year = new Date().getFullYear();
 
 {!p.hideBar && <div class="mbar" id="mbar"><p><b>Naikurana</b>from ₹700</p><a class="btn b-main" href={p.home ? '#shop' : '/shop/naikurana'}>Shop now</a><a class="wa" href={wa} target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp" data-ev="wa_click"><Icon brand name="whatsapp" /></a></div>}
 {!hideChat && <a class="chat" href={wa} target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp" data-ev="wa_click"><Icon brand name="whatsapp" /></a>}
+{wander && <div class="wander" id="wander" aria-hidden="true" data-n={Math.max(0, Math.min(8, +motion.wandering_pods_count || 0))} data-o={Math.max(0.05, Math.min(0.4, +motion.wandering_pods_opacity || 0.22))}></div>}
 <slot name="end" />
 <div class="toast" id="toast" role="status"></div>
 </body>

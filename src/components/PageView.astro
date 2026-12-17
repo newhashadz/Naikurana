@@ -30,7 +30,9 @@ const ogRef = page.seo?.og_image || firstHero?.image || (isHome ? 'box' : null);
 const og = ogRef ? await img(ogRef) : null;
 const desc = page.seo?.description || mdText(firstHero?.intro || '').slice(0, 158);
 const robots = preview ? 'noindex, nofollow' : page.seo?.robots || (page.template === 'landing' ? 'noindex, follow' : undefined);
-const preload = isHome ? [{ href: '/img/hero-m-640.webp', media: '(max-width:959px)' }, { href: '/img/hero-1600.webp', srcset: '/img/hero-960.webp 960w, /img/hero-1600.webp 1600w', media: '(min-width:960px)' }] : [];
+const homeHero = isHome ? (page.blocks.find((b) => b.type === 'home_hero') as any) : null;
+const heroCustom = homeHero?.image && homeHero.image !== 'hero' ? await img(homeHero.image) : null;
+const preload = heroCustom ? [{ href: heroCustom.src, srcset: heroCustom.srcset }] : isHome ? [{ href: '/img/hero-m-640.webp', media: '(max-width:959px)' }, { href: '/img/hero-1600.webp', srcset: '/img/hero-960.webp 960w, /img/hero-1600.webp 1600w', media: '(min-width:960px)' }] : [];
 ---
 <Site title={page.seo?.title || `${page.title} | Naikurana`} description={desc} canonical={page.seo?.canonical || url} robots={robots} ogImage={og?.src} jsonld={ld} home={isHome} landing={page.template === 'landing'} preload={preload} waCode={page.page_code || 'WEB'} bodyClass={`t-${page.template}`}>
  {isHome && <style slot="head" is:inline set:html={homeCss.replace(/\s*\n\s*/g, '')} />}

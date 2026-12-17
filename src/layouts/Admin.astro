@@ -1,6 +1,7 @@
 ---
 import { can, ROLE_LABEL, type Perm } from '../lib/auth';
 import { flash } from '../lib/admin';
+import { safeRead } from '../lib/db';
 import css from '../styles/admin.css?raw';
 interface Props { title: string; wide?: boolean }
 const { title, wide = false } = Astro.props;
@@ -8,16 +9,17 @@ const s = Astro.locals.staff;
 const path = Astro.url.pathname;
 const NAV: [string, string, Perm | Perm[]][] = [
   ['Dashboard', '/admin', 'dashboard'], ['Orders', '/admin/orders', 'orders.view'], ['Products and stock', '/admin/products', ['products.edit', 'stock.edit', 'prices.request', 'prices.approve']],
-  ['Coupons', '/admin/r/coupons', 'coupons.edit'], ['Customers', '/admin/customers', 'customers.view'], ['Leads and messages', '/admin/r/leads', 'leads.view'],
-  ['—Content', '', 'content.edit'], ['Pages', '/admin/pages', 'content.edit'], ['Articles', '/admin/articles', 'content.edit'], ['AI blog writer', '/admin/ai', 'ai.run'],
+  ['Coupons', '/admin/r/coupons', 'coupons.edit'], ['Customers', '/admin/customers', 'customers.view'], ['Enquiries', '/admin/r/leads', 'leads.view'],
+  ['—Content', '', 'content.edit'], ['Pages', '/admin/pages', 'content.edit'], ['Hero images', '/admin/heroes', 'content.edit'], ['Articles', '/admin/articles', 'content.edit'], ['AI blog writer', '/admin/ai', 'ai.run'],
   ['Media library', '/admin/media', 'media.edit'], ['Reviews', '/admin/r/reviews', 'reviews.moderate'], ['Popups and nudges', '/admin/r/nudges', 'nudges.edit'],
   ['Announcement bar', '/admin/r/announcements', 'content.edit'], ['—Growth', '', 'seo.edit'], ['SEO health', '/admin/seo', 'seo.edit'], ['Redirects', '/admin/r/redirects', 'seo.edit'],
   ['—Doctors', '', ['consult.manage', 'consult.own']], ['Consultations', '/admin/consult', ['consult.manage', 'consult.own']], ['Doctors', '/admin/r/doctors', 'consult.manage'],
   ['—System', '', ['settings.edit', 'users.manage', 'audit.view']], ['Settings', '/admin/settings', 'settings.edit'], ['Lab batches', '/admin/r/batches', 'products.edit'],
-  ['Banned words', '/admin/r/banned_terms', 'content.legal_ok'], ['Staff and roles', '/admin/r/staff', 'users.manage'], ['Audit log', '/admin/audit', 'audit.view'],
+  ['Banned words', '/admin/r/banned_terms', 'content.legal_ok'], ['Users and roles', '/admin/r/staff', 'users.manage'], ['Audit log', '/admin/audit', 'audit.view'],
 ];
 const allowed = (p: Perm | Perm[]) => !!s && (Array.isArray(p) ? p.some((x) => can(s.user.role, x)) : can(s.user.role, p));
 const fl = flash(Astro);
+const newLeads = s && can(s.user.role, 'leads.view') ? await safeRead(async (sql) => { const [r] = await sql`select count(*)::int n from leads where status = 'new'`; return r?.n || 0; }, 0) : 0;
 ---
 <!doctype html>
 <html lang="en">
@@ -30,7 +32,7 @@ const fl = flash(Astro);
 <div class="shell">
  <aside class="side" id="side">
   <a class="brand" href="/admin"><img src="/img/logo-green-300.webp" width="150" height="35" alt="Naikurana" /><span>Admin</span></a>
-  <nav>{NAV.filter(([, , p]) => allowed(p)).map(([l, u]) => l.startsWith('—') ? <p class="grp">{l.slice(1)}</p> : <a href={u} class:list={[(u === '/admin' ? path === u : path.startsWith(u)) && 'on']}>{l}</a>)}</nav>
+  <nav>{NAV.filter(([, , p]) => allowed(p)).map(([l, u]) => l.startsWith('—') ? <p class="grp">{l.slice(1)}</p> : <a href={u} class:list={[(u === '/admin' ? path === u : path.startsWith(u)) && 'on']}>{l}{u === '/admin/r/leads' && newLeads > 0 && <b class="badge" aria-label={`${newLeads} new`}>{newLeads}</b>}</a>)}</nav>
   <div class="me"><b>{s.user.name}</b><span>{ROLE_LABEL[s.user.role]}</span><a href="/admin/account">My account</a> · <a href="/" target="_blank">View site</a><form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value={s.csrf} /><button class="linkbtn">Sign out</button></form></div>
  </aside>
  <main class:list={['main', wide && 'wide']}>

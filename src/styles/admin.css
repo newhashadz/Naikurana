@@ -81,3 +81,6 @@ img.pv{display:block;max-width:180px;max-height:120px;border-radius:8px;margin-t
 .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:var(--mist);color:var(--forest)}
 .pill.draft{background:#fff4dc;color:var(--amber)}.pill.in_review{background:#e7f0ff;color:#1d4f91}.pill.published{background:#e3f3e6;color:#1e6b33}.pill.archived{background:#eee;color:#666}
 .issues li.warn,.issues li.bad{background:none;border:0;padding:0;box-shadow:none;margin:4px 0}
+
+.side nav a .badge{margin-left:8px;display:inline-grid;place-items:center;min-width:22px;height:20px;padding:0 6px;border-radius:10px;background:#c0392b;color:#fff;font-size:12px;font-weight:700}
+.hero-f .fld .btn{justify-self:start;width:auto;margin-top:8px}.hero-f .pv{display:none}

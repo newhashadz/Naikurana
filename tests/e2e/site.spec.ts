@@ -35,15 +35,15 @@ test('reduced motion: no drifting shapes', async ({ browser }) => {
   await page.goto('/');
   await page.evaluate(() => window.scrollTo(0, 2500));
   await page.waitForTimeout(400);
-  expect(await page.locator('.drift i').count()).toBe(0);
+  expect(await page.locator('.drift i, #wander img').count()).toBe(0);
   await ctx.close();
 });
 
-test('drifting pod shapes appear with normal motion', async ({ page, isMobile }) => {
+test('wandering pods appear with normal motion', async ({ page, isMobile }) => {
   test.skip(!!isMobile, 'desktop check is enough');
   await page.goto('/');
   await page.evaluate(async () => { for (let y = 0; y < 4000; y += 400) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 80)); } });
-  expect(await page.locator('.drift i').count()).toBeGreaterThan(0);
+  expect(await page.locator('#wander img, .drift i').count()).toBeGreaterThan(0);
 });
 
 test('structured data is valid JSON on key pages', async ({ page }) => {

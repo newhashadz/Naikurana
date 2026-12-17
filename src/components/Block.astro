@@ -26,6 +26,7 @@ let catalog: Awaited<ReturnType<typeof getCatalog>> | null = null;
 if (['product_card', 'dose_product', 'compare', 'home_hero'].includes(t)) catalog = await getCatalog();
 const rail = t === 'proof_rail' ? await Promise.all([defaultSlot('farm'), defaultSlot('founders'), defaultSlot('box')]) : [];
 const plant = t === 'plant' ? { poster: await im(b.pod_poster), seed: await im(b.seed_image), grow: await im(b.grow_image) } : null;
+const customHero = t === 'home_hero' && !!image?.src && b.image !== 'hero';
 const boxImg = t === 'home_hero' ? await im(b.box_image) : null;
 const arts = t === 'articles' ? await getArticles({ limit: Math.min(12, +(b.count || 3)), category: b.category || undefined }) : [];
 const artImgs = t === 'articles' ? await Promise.all(arts.map((a) => im(a.cover_media_id || a.cover))) : [];
@@ -41,18 +42,29 @@ if (t === 'gallery') {
   gallery = all.slice(0, 60).map(toImg);
 }
 const cls = (extra = '') => [home ? 'sec' : 'blk', b.tint ? 'tint' : '', extra].filter(Boolean).join(' ');
-const drift = home && !b.tint && !b.dark;
+const drift = home && !b.tint && !b.dark && (s as any).motion?.wandering_pods === false;
 const hid = `h-${idx}`;
 const faqGroupId = b.group ? `faq-${String(b.group).toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : undefined;
 const cols = String(b.columns || '').split('|').map((x) => x.trim()).filter(Boolean);
+// Scroll story trail: a gently wandering line (like an ant's path) from top to bottom, made once on the server.
+const trail = (() => {
+  if (t !== 'scroll_story') return '';
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= 48; i++) { const u = i / 48; pts.push([200 + 120 * Math.sin(u * Math.PI * 2.3 + .4) + 14 * Math.sin(u * 41) + 6 * Math.sin(u * 97), 24 + u * 552 + 5 * Math.sin(u * 63)]); }
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 1; i < pts.length - 1; i++) { const [x, y] = pts[i], [nx, ny] = pts[i + 1]; d += ` Q${x.toFixed(1)} ${y.toFixed(1)} ${((x + nx) / 2).toFixed(1)} ${((y + ny) / 2).toFixed(1)}`; }
+  const L = pts.at(-1)!; return d + ` L${L[0].toFixed(1)} ${L[1].toFixed(1)}`;
+})();
+const storyOn = t === 'scroll_story' && (s as any).motion?.scroll_story !== false;
 const yt = (u?: string) => { const m = String(u || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/); return m ? m[1] : null; };
 ---
 {t === 'home_hero' && (
 <section class="hero" aria-labelledby="h1">
  <div class="hero-media" id="hm">
   <picture>
+   {customHero ? <img class="bg" src={image!.src} srcset={image!.srcset} sizes="100vw" width={image!.width} height={image!.height} alt={image!.alt || 'Naikurana farm in Kannur'} fetchpriority="high" /> : <>
    <source media="(min-width:960px)" srcset="/img/hero-960.webp 960w, /img/hero-1600.webp 1600w" sizes="100vw" />
-   <img class="bg" src={image?.src && b.image !== 'hero' ? image.src : '/img/hero-m-640.webp'} width="640" height="853" alt={image?.alt || 'Rows of Naikurana vines on a trellis at our farm in Kannur, with ripe pods hanging from the canopy'} fetchpriority="high" />
+   <img class="bg" src="/img/hero-m-640.webp" width="640" height="853" alt={image?.alt || 'Rows of Naikurana vines on a trellis at our farm in Kannur, with ripe pods hanging from the canopy'} fetchpriority="high" /></>}
   </picture>
   <div class="scrim"></div>
   <span class="sprig" aria-hidden="true"></span>
@@ -90,6 +102,24 @@ const yt = (u?: string) => { const m = String(u || '').match(/(?:youtu\.be\/|v=|
 
 {t === 'richtext' && (
 <section class={cls()} id={b.anchor}><div class="wrap"><div class="prose narrow" style="margin-inline:auto">{b.heading && <h2 class="rv">{b.heading}</h2>}<Md class="rv" text={b.body} /></div></div></section>
+)}
+
+{t === 'scroll_story' && items.length > 0 && (
+<section class:list={['story', !storyOn && 'off']} aria-labelledby={hid} style={`--n:${items.length}`} data-story={storyOn ? '' : undefined}>
+ <div class="story-pin">
+  <div class="wrap story-grid">
+   <div class="story-copy">
+    <Head id={hid} heading={b.heading} sub={b.sub} home={home} />
+    <ol class="story-steps">{items.map((x: any, i: number) => <li class:list={['st', i === 0 && 'on']}><span class="num">{String(i + 1).padStart(2, '0')}</span><div><h3>{x.title}</h3><Md text={x.text} /></div><img class="st-pod" src={`/img/pods/pod-${/^[1-6]$/.test(String(x.pod)) ? x.pod : (i % 6) + 1}.svg`} width="96" height="64" alt="" loading="lazy" decoding="async" /></li>)}</ol>
+   </div>
+   <div class="story-stage" aria-hidden="true">
+    <svg class="trail" viewBox="0 0 400 600" preserveAspectRatio="none"><path class="tr-bg" d={trail} /><path class="tr-fg" d={trail} pathLength="1" /></svg>
+    <div class="walker">{items.map((x: any, i: number) => <img class:list={['wp', i === 0 && 'on']} src={`/img/pods/pod-${/^[1-6]$/.test(String(x.pod)) ? x.pod : (i % 6) + 1}.svg`} width="180" height="140" alt="" loading="lazy" decoding="async" />)}</div>
+   </div>
+  </div>
+  <div class="story-dots" aria-hidden="true">{items.map((_: any, i: number) => <i class:list={[i === 0 && 'on']}></i>)}</div>
+ </div>
+</section>
 )}
 
 {t === 'image_text' && (

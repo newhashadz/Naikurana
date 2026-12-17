@@ -13,6 +13,7 @@ export async function prepare(Astro: AstroGlobal): Promise<Settings> {
 export const href = (Astro: AstroGlobal, h?: string) => (Astro.locals.linkCtx ? Astro.locals.linkCtx(h || '#') : h || '#');
 
 export const NAV = {
+  products: [['All products', '/shop'], ['Naikurana herbal drink', '/shop/naikurana'], ['Compare packs and prices', '/shop/compare-packs'], ['Gift a pack', '/gift'], ['Order from abroad', '/international']],
   benefits: {
     men: [["Men's health and vitality", '/benefits/mens-health'], ['Testosterone', '/benefits/testosterone'], ['Male fertility', '/benefits/male-fertility'], ['Sports and gym', '/benefits/sports-and-gym']],
     all: [["Women's health", '/benefits/womens-health'], ['Diabetes and sugar', '/benefits/diabetes-and-sugar'], ['Office workers', '/benefits/office-workers'], ['Memory and family', '/benefits/memory-and-family'], ['The science (L-DOPA)', '/science/l-dopa-and-dopamine']],

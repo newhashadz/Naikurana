@@ -47,7 +47,7 @@ const conv = ev.visitors ? ((ev.purchases / ev.visitors) * 100).toFixed(1) : '0'
   <div class="kpi"><small>WhatsApp clicks</small><b>{ev.wa}</b></div><div class="kpi"><small>Purchase rate</small><b>{conv}%</b><span>of visitors</span></div>
  </div>
  {(c.leads || c.reviews || c.calls || c.prices || c.ai_drafts || low.length || c.stuck) > 0 && <section class="card"><h2>Needs attention</h2><ul style="margin:0;padding-left:18px;display:grid;gap:6px">
-  {c.leads > 0 && <li><a href="/admin/r/leads?status=new">{c.leads} new leads and messages</a></li>}
+  {c.leads > 0 && <li><a href="/admin/r/leads?status=new">{c.leads} new enquiries</a></li>}
   {c.reviews > 0 && <li><a href="/admin/r/reviews?status=pending">{c.reviews} reviews waiting for approval</a></li>}
   {c.calls > 0 && <li><a href="/admin/consult">{c.calls} doctor calls in the next 2 days</a></li>}
   {c.prices > 0 && <li><a href="/admin/products">{c.prices} price change waiting for approval</a></li>}

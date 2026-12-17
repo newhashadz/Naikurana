@@ -1,0 +1,70 @@
+---
+// Hero images: see the big top photo of every page in one place and swap it in two clicks.
+import Admin from '../../layouts/Admin.astro';
+import { guard, has, postForm, f, done, actor, ip, isUuid } from '../../lib/admin';
+import { requireDb } from '../../lib/db';
+import { audit } from '../../lib/audit';
+import { img } from '../../lib/media';
+import { afterPublish, pagePath } from '../../lib/publish';
+const s = guard(Astro, 'content.edit'); if (s instanceof Response) return s;
+const sql = requireDb();
+const HERO = ['home_hero', 'page_hero'];
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+if (fd) {
+  const id = f(fd, 'page', 40), ref = f(fd, 'image', 120), act = f(fd, 'action', 20);
+  if (!isUuid(id)) return done(Astro, '/admin/heroes', 'Page not found.', 'err');
+  if (ref && !/^[a-z0-9][a-z0-9-]{0,60}$/i.test(ref) && !isUuid(ref)) return done(Astro, '/admin/heroes', 'Choose a photo from the media library.', 'err');
+  if (ref && !(await img(ref))) return done(Astro, '/admin/heroes', 'That photo could not be found in the media library.', 'err');
+  const [p] = await sql<any[]>`select id, slug, title, status, draft, blocks, requires_legal_review, legal_ok_by from pages where id = ${id}`;
+  if (!p) return done(Astro, '/admin/heroes', 'Page not found.', 'err');
+  const setHero = (blocks: any[]) => { const out = structuredClone(blocks || []); const h = out.find((b: any) => HERO.includes(b?.type)); if (!h) return null; h.image = ref || (h.type === 'home_hero' ? 'hero' : ''); return out; };
+  const me = actor(s);
+  // A photo is not a claim, so swapping it keeps any legal OK. Pending text edits stay pending.
+  if (act === 'publish' && has(s, 'content.publish') && p.status === 'published' && !p.draft) {
+    const blocks = setHero(p.blocks); if (!blocks) return done(Astro, '/admin/heroes', 'This page has no hero section.', 'err');
+    await sql`update pages set blocks = ${sql.json(blocks)}, updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+    await audit(me, 'page_hero_image', 'page', id, undefined, { image: ref, live: true }, ip(Astro));
+    await afterPublish(['pages', `page:${p.slug || 'home'}`], [pagePath(p.slug)]);
+    return done(Astro, '/admin/heroes', `Hero photo changed on “${p.title}”. It is live now.`);
+  }
+  const base = p.draft ? p.draft : { title: p.title, blocks: p.blocks, seo: undefined };
+  const blocks = setHero(base.blocks); if (!blocks) return done(Astro, '/admin/heroes', 'This page has no hero section.', 'err');
+  if (p.status === 'published') {
+    const [full] = await sql<any[]>`select title, seo, template, page_code from pages where id = ${id}`;
+    const draft = p.draft ? { ...p.draft, blocks } : { title: full.title, seo: full.seo, template: full.template, page_code: full.page_code, blocks };
+    await sql`update pages set draft = ${sql.json(draft)}, updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+  } else await sql`update pages set blocks = ${sql.json(blocks)}, updated_at = now(), updated_by = ${s.user.email} where id = ${id}`;
+  await audit(me, 'page_hero_image', 'page', id, undefined, { image: ref, live: false }, ip(Astro));
+  return done(Astro, '/admin/heroes', `Hero photo saved on “${p.title}” as an unpublished change. Open the page to review and publish it.`);
+}
+const pages = await sql<any[]>`select id, slug, title, status, draft, blocks from pages where status <> 'archived' order by (slug = '') desc, slug`;
+const rows = (await Promise.all(pages.map(async (p) => {
+  const view = p.draft?.blocks || p.blocks || [];
+  const h = view.find((b: any) => HERO.includes(b?.type));
+  if (!h) return null;
+  const ref = h.type === 'home_hero' && (!h.image || h.image === 'hero') ? '' : h.image || '';
+  const pic = ref ? await img(ref) : h.type === 'home_hero' ? { src: '/img/hero-m-640.webp', alt: 'Farm (built-in photo)' } : null;
+  return { p, ref, pic, home: h.type === 'home_hero' };
+}))).filter(Boolean) as any[];
+---
+<Admin title="Hero images" wide>
+ <p class="muted">The large photo at the top of each page. Choose a photo from the media library (or upload a new one in the picker). Photos at least 1600 px wide look best on big screens. Leave the box empty to use the built-in photo (homepage) or no photo.</p>
+ <div class="hero-list">
+ {rows.map(({ p, ref, pic, home }) => (
+  <form class="card hero-row" method="post">
+   <input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="page" value={p.id} />
+   <div class="hero-pv">{pic ? <img src={pic.src} alt="" loading="lazy" /> : <span class="muted">No photo</span>}</div>
+   <div class="hero-f">
+    <h2>{home ? 'Homepage' : p.title} <small class="muted"><code>/{p.slug}</code>{p.draft && <b style="color:var(--amber)"> · unpublished changes</b>}</small></h2>
+    <div class="fld"><label for={`img-${p.id}`}>Photo</label><input id={`img-${p.id}`} name="image" value={ref} data-pick placeholder={home ? 'Built-in farm photo' : 'No photo'} /></div>
+    <div class="acts">
+     {has(s, 'content.publish') && p.status === 'published' && !p.draft ? <button class="btn sm" name="action" value="publish" data-confirm="Change the hero photo on the live page?">Save and publish</button> : null}
+     <button class="btn ghost sm" name="action" value="save">{p.status === 'published' ? 'Save as unpublished change' : 'Save'}</button>
+     <a class="btn ghost sm" href={`/admin/pages/${p.id}`}>Open page editor</a>
+    </div>
+   </div>
+  </form>
+ ))}
+ </div>
+ <style is:global>.hero-list{display:grid;gap:14px}.hero-row{display:grid;grid-template-columns:220px 1fr;gap:20px;align-items:start}.hero-pv{aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#eef2ec;display:grid;place-items:center}.hero-pv img{width:100%;height:100%;object-fit:cover}.hero-row h2{font-size:18px;margin:0 0 10px}@media(max-width:700px){.hero-row{grid-template-columns:1fr}}</style>
+</Admin>

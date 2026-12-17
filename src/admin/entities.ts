@@ -71,9 +71,9 @@ export const ENTITIES: Record<string, Entity> = {
       { name: 'status', label: 'Status', type: 'select', options: ['pending', 'approved', 'hidden'] }],
   },
   leads: {
-    table: 'leads', title: 'Leads and messages', singular: 'lead', perm: 'leads.view', order: 'created_at desc', canCreate: false, canDelete: false, search: ['name', 'phone', 'email', 'message'],
+    table: 'leads', title: 'Enquiries', singular: 'enquiry', perm: 'leads.view', order: 'created_at desc', canCreate: false, canDelete: false, search: ['name', 'phone', 'email', 'message'],
     filters: [{ name: 'status', options: ['new', 'contacted', 'converted', 'closed'] }, { name: 'kind', options: ['contact', 'lead_magnet', 'popup', 'international', 'notify_stock', 'abandoned_checkout', 'consult'] }],
-    help: 'Contact-form messages and WhatsApp numbers from popups and the free guide. Reply on WhatsApp, then mark as contacted.',
+    help: 'Every enquiry from the site: contact form, popups, the free guide, international orders, back-in-stock requests and abandoned checkouts. Reply on WhatsApp or email, then mark it as contacted.',
     columns: [['created_at', 'When'], ['kind', 'Type'], ['name', 'Name'], ['phone', 'Phone'], ['topic', 'Topic'], ['status', 'Status']],
     fields: [{ name: 'kind', label: 'Type', type: 'readonly' }, { name: 'name', label: 'Name', type: 'readonly' }, { name: 'phone', label: 'Phone', type: 'readonly' }, { name: 'email', label: 'Email', type: 'readonly' },
       { name: 'topic', label: 'Topic', type: 'readonly' }, { name: 'message', label: 'Message', type: 'readonly' }, { name: 'page', label: 'From page', type: 'readonly' }, { name: 'consent_marketing', label: 'Agreed to WhatsApp messages', type: 'readonly' },
@@ -104,7 +104,7 @@ export const ENTITIES: Record<string, Entity> = {
     fields: [{ name: 'term', label: 'Word or phrase', type: 'text', required: true, createOnly: true }, { name: 'kind', label: 'Rule', type: 'select', options: ['block', 'review'] }, { name: 'note', label: 'Why / safer wording', type: 'text' }],
   },
   staff: {
-    table: 'staff_users', title: 'Staff and roles', singular: 'staff member', perm: 'users.manage', order: 'created_at', canCreate: true, canDelete: false,
+    table: 'staff_users', title: 'Users and roles', singular: 'user', perm: 'users.manage', order: 'created_at', canCreate: true, canDelete: false,
     help: 'Owner: everything, including legal OK. Admin: everything except legal OK. Editor: pages, articles, media, popups, reviews. Ops: orders and stock. Finance: orders, refunds, coupons, price requests. Support: orders, customers, leads, bookings. Doctor: own bookings only. Owners, admins and finance must use two-step sign-in.',
     columns: [['name', 'Name'], ['email', 'Email'], ['role', 'Role'], ['mfa_enabled', 'Two-step'], ['active', 'Active'], ['last_login_at', 'Last sign-in']],
     fields: [{ name: 'email', label: 'Email', type: 'text', required: true, createOnly: true }, { name: 'name', label: 'Name', type: 'text', required: true },

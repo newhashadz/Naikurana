@@ -59,6 +59,9 @@ Search engines are blocked on preview URLs and allowed only on the production si
 - Admin → **SEO health**: work through the list (see the SEO plan).
 - Scheduled jobs (publishing, clean-up, AI drafts) run every 15 minutes by themselves (`netlify/functions/cron.mts`).
 
+## Upgrading an existing install to v3
+Run `npm run db:seed` once against the live database: it adds the new Products page (`/shop`) and leaves your edited pages alone. To get the scroll story on an already-edited homepage, open Pages → Home in the admin, add the section "Home: scroll story", and publish. Check the Pinterest and LinkedIn links in Settings → Social media links (they are placeholders until the real pages are confirmed).
+
 ## Updating the site later
 Edit content in the admin: changes go live within seconds, no deploy needed. Code changes: push to GitHub and Netlify deploys automatically.
 To check a deploy: `BASE=https://naikurana.com npm run test:security` and `BASE=https://naikurana.com npm run check:images`.

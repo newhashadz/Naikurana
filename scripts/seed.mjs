@@ -117,7 +117,7 @@ if ((await sql`select count(*)::int c from announcements`)[0].c === 0) {
 }
 const redirects = [
   ['/what-is-naikurana', '/'], ['/research', '/science/l-dopa-and-dopamine'], ['/safety', '/how-to-use#who-should-not-take'],
-  ['/our-farm', '/about#our-farm'], ['/mucuna-pruriens', '/learn/mucuna-pruriens-velvet-bean'], ['/shop', '/shop/naikurana'],
+  ['/our-farm', '/about#our-farm'], ['/mucuna-pruriens', '/learn/mucuna-pruriens-velvet-bean'],
   ['/products', '/shop/naikurana'], ['/blog', '/learn'], ['/privacy-policy', '/policies/privacy'], ['/terms', '/policies/terms'],
   ['/refund-policy', '/policies/refunds'], ['/shipping-policy', '/policies/shipping'], ['/contact-us', '/contact'], ['/about-us', '/about'],
 ];

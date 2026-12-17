@@ -2,11 +2,12 @@
 import Icon from './Icon.astro';
 import PackForm from './PackForm.astro';
 import { img } from '../lib/media';
-import type { Product, Variant } from '../lib/content';
+import { DETAIL_KEYS, type Product, type Variant } from '../lib/content';
 import type { Settings } from '../lib/settings';
 interface Props { product: Product; variants: Variant[]; s: Settings; crumbs: [string, string][]; rating?: { avg: number; n: number } | null }
 const { product, variants, s, crumbs, rating } = Astro.props;
 const refs = product.images?.length ? product.images : ['box', 'seeds', 'pod', 'farm', 'founders'];
+const dets = DETAIL_KEYS.map(([k, l]) => [l, String((product.details as any)?.[k] ?? '').trim()]).filter(([, v]) => v && !/\[/.test(v));
 const imgs = (await Promise.all(refs.map((r) => img(r)))).filter(Boolean);
 ---
 <section class="blk" style="padding-top:clamp(24px,3vw,40px)">
@@ -32,6 +33,8 @@ const imgs = (await Promise.all(refs.map((r) => img(r)))).filter(Boolean);
      <div><Icon name="shield" />FSSAI {s.site.fssai}</div><div><Icon name="smartphone" />UPI, cards, net banking</div>
      <div><Icon name="truck" />Ships across India</div><div><Icon name="ban" />Not for pregnancy or breastfeeding</div>
     </div>
+    {product.description && <p class="pdesc">{product.description}</p>}
+    {dets.length > 0 && <dl class="pdet">{dets.map(([l, v]) => <><dt>{l}</dt><dd>{v}</dd></>)}</dl>}
     <p class="foot" style="margin-top:18px">{s.site.disclaimer}</p>
    </div>
   </div>

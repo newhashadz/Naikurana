@@ -10,7 +10,8 @@ const s = guard(Astro, 'settings.edit'); if (s instanceof Response) return s;
 const D = DEFAULT_SETTINGS as Record<string, any>;
 const SECTIONS: [string, string, string][] = [
   ['site', 'Business details', 'Name, address, phone, licence numbers. Used in the footer, contact page, policies, invoices and Google data.'],
-  ['social', 'Social media links', 'Leave a link empty to hide that icon.'],
+  ['social', 'Social media links', 'Leave a link empty to hide that icon. Header and footer decide where each icon shows.'],
+  ['motion', 'Animations', 'Wandering pods: the hand-drawn pods that walk down the homepage as visitors scroll (count 0 to 8, opacity 0.05 to 0.4). Visitors who ask their device for less motion never see them.'],
   ['shipping', 'Shipping', 'Amounts are in paise (₹100 = 10000).'],
   ['checkout', 'Checkout', 'Change the notice version whenever the consent text changes.'],
   ['dosage', 'How to take it', 'Shown on the dosage card on every page that has one.'],

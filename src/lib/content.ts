@@ -66,6 +66,7 @@ export interface Variant {
   id?: string; sku: string; label: string; short: string; days: number; servings: number | null; price_paise: number; compare_at_paise?: number | null;
   badge: string | null; best_for: string | null; gst_rate_bp: number; stock: number; low_stock_threshold: number; track_stock: boolean; active: boolean; sort: number;
 }
+export const DETAIL_KEYS: [string, string][] = [['ingredients', 'Ingredients'], ['serving', 'Serving size'], ['net_qty', 'Net quantity'], ['shelf_life', 'Shelf life'], ['storage', 'Storage'], ['ldopa_per_serving', 'Natural L-DOPA per serving']];
 export interface Product { id?: string; slug: string; name: string; subtitle: string; category_line: string; description: string; details: Record<string, unknown>; images: string[] }
 
 const SEED_VARIANTS: Variant[] = [

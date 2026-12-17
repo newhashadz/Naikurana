@@ -38,6 +38,7 @@ export const BLOCKS = {
   family: { label: 'Family strip', fields: [['heading', 'text'], ['sub', 'text'], ['tint', 'bool']] },
   dosage: { label: 'Dosage card', fields: [['heading', 'text'], ['tip', 'md']] },
   lifestyle: { label: 'Lifestyle note', fields: [['long', 'bool'], ['tips', 'list', [['text', 'text']]]] },
+  scroll_story: { label: 'Home: scroll story (pod walks a trail)', fields: [['heading', 'text'], ['sub', 'text'], ['items', 'list', [['title', 'text'], ['text', 'md'], ['pod', 'select', ['1', '2', '3', '4', '5', '6']]]]] },
   product_card: { label: 'Product card + pack picker', fields: [['heading', 'text'], ['sub', 'text'], ['default_sku', 'text']] },
   // Home-only sections
   plant: { label: 'Home: the plant', fields: [
