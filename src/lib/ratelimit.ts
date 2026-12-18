@@ -23,5 +23,5 @@ export async function rateLimit(key: string, max: number, windowSec = 60): Promi
 }
 
 export function clientIp(req: Request) {
-  return (req.headers.get('x-nf-client-connection-ip') || req.headers.get('x-forwarded-for')?.split(',')[0] || req.headers.get('x-real-ip') || 'local').trim().slice(0, 64);
+  return (req.headers.get('x-nf-client-connection-ip') || req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0] || 'local').trim().slice(0, 64);
 }

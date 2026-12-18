@@ -19,11 +19,13 @@ for (const f of fs.readdirSync(SRC).sort()) {
   if (f.endsWith('.webp')) {
     const img = sharp(src);
     const { width, height } = await img.metadata();
-    await img.composite([await watermarkComposite(width, height)]).webp({ quality: 72, effort: 6 }).toFile(out);
+    const c = await watermarkComposite(width, height);
+    await (c ? img.composite([c]) : img).webp({ quality: 72, effort: 6 }).toFile(out);
   } else if (f.endsWith('.mp4')) {
     const probe = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', src]).toString().trim();
     const [w, h] = probe.split(',').map(Number);
     const c = await watermarkComposite(w, h);
+    if (!c) { fs.copyFileSync(src, out); continue; }
     const tmp = path.join('/tmp', 'nk-wm-' + process.pid + '.png');
     fs.writeFileSync(tmp, c.input);
     execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', src, '-i', tmp, '-filter_complex', `[0:v][1:v]overlay=${c.left}:${c.top}`,

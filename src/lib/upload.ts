@@ -31,7 +31,8 @@ export async function saveUpload(file: File, meta: { alt: string; collection?: s
     let img = base.clone().resize({ width: w, withoutEnlargement: true });
     if (meta.watermark !== false) {
       const r = await img.png().toBuffer({ resolveWithObject: true }); // resize first, then mark at the final size
-      img = sharp(r.data).composite([await watermarkComposite(r.info.width, r.info.height)]);
+      const c = await watermarkComposite(r.info.width, r.info.height);
+      img = c ? sharp(r.data).composite([c]) : sharp(r.data);
     }
     const data = await img.webp({ quality: 74, effort: 5 }).toBuffer();
     out.push({ w, h: Math.round((H / W) * w), data });

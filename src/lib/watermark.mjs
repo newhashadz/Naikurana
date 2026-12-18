@@ -31,7 +31,9 @@ export async function watermarkLayer(w) {
 
 /** Composite options that place the mark in the bottom-right corner of a w×h image. */
 export async function watermarkComposite(w, h) {
+  if (w < 240 || h < 120) return null; // too small to carry a readable mark (icons, thumbnails)
   const l = await watermarkLayer(w);
+  if (l.width > w * 0.6 || l.height > h * 0.4) return null;
   const m = Math.round(Math.max(8, w * 0.03));
   return { input: l.data, left: Math.max(0, w - l.width - m), top: Math.max(0, h - l.height - m) };
 }
@@ -40,5 +42,6 @@ export async function watermarkComposite(w, h) {
 export async function applyWatermark(buf) {
   const img = sharp(buf);
   const { width, height } = await img.metadata();
-  return img.composite([await watermarkComposite(width, height)]);
+  const c = await watermarkComposite(width, height);
+  return c ? img.composite([c]) : img;
 }

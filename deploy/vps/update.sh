@@ -16,21 +16,22 @@ if [ "${1:-}" = --auto ] && [ "$OLD" = "$NEW" ]; then exit 0; fi
 echo "==> Updating $OLD -> $NEW"
 git reset --quiet --hard origin/main
 chown -R naikurana:naikurana "$APP"
-as_app() { sudo -u naikurana -H "$@"; }
+export PATH="/opt/naikurana-node/bin:$PATH"
+as_app() { sudo -u naikurana -H env PATH="$PATH" "$@"; }
 if git diff --quiet "$OLD" "$NEW" -- package-lock.json package.json && [ -d node_modules ]; then
   echo "==> Packages unchanged"
 else
   echo "==> Installing packages"; as_app npm ci --no-audit --no-fund --loglevel=error
 fi
 echo "==> Building"
-as_app env NK_ADAPTER=node SITE_URL="$SITE_URL" npm run build --silent
+as_app NK_ADAPTER=node SITE_URL="$SITE_URL" npm run build --silent
 chmod o+rx "$APP" "$APP/dist"; chmod -R o+rX "$APP/dist/client"
 echo "==> Updating database"
-as_app env DATABASE_URL="$DATABASE_URL" node scripts/migrate.mjs
-as_app env DATABASE_URL="$DATABASE_URL" node scripts/seed.mjs
+as_app DATABASE_URL="$DATABASE_URL" node scripts/migrate.mjs
+as_app DATABASE_URL="$DATABASE_URL" node scripts/seed.mjs
 echo "==> Restarting"
 systemctl restart naikurana
 rm -rf /var/cache/nginx/naikurana/* 2>/dev/null || true
 systemctl reload nginx
-for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:4321/ && { echo "==> Live: $NEW"; exit 0; }; sleep 1; done
+for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:$PORT/ && { echo "==> Live: $NEW"; exit 0; }; sleep 1; done
 echo "Site did not come back. Logs: sudo journalctl -u naikurana -n 80"; exit 1

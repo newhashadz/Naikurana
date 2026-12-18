@@ -9,7 +9,7 @@ User=naikurana
 Group=naikurana
 WorkingDirectory=__APP__
 EnvironmentFile=/etc/naikurana/naikurana.env
-ExecStart=/usr/bin/node __APP__/dist/server/entry.mjs
+ExecStart=__NODE__ __APP__/dist/server/entry.mjs
 Restart=always
 RestartSec=3
 # Hardening

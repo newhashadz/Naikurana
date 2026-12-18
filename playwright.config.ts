@@ -11,6 +11,7 @@ export default defineConfig({
   use: { baseURL: process.env.BASE || 'http://localhost:4321', trace: 'off', launchOptions: exe ? { executablePath: exe } : {}, userAgent: undefined },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 860 } } },
+    { name: 'tablet', use: { ...devices['iPad Mini'], browserName: 'chromium' } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
 });
