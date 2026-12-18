@@ -26,7 +26,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const fd = await request.formData().catch(() => null);
   if (!fd || !checkCsrf(s, String(fd.get('_csrf') || ''))) return json({ error: 'Your session expired. Reload the page.' }, 403);
   try {
-    const r = await saveUpload(fd.get('file') as File, { alt: String(fd.get('alt') || ''), collection: String(fd.get('collection') || ''), caption: String(fd.get('caption') || ''), by: s.user.email });
+    const r = await saveUpload(fd.get('file') as File, { alt: String(fd.get('alt') || ''), collection: String(fd.get('collection') || ''), caption: String(fd.get('caption') || ''), by: s.user.email, watermark: fd.get('watermark') !== 'off' });
     await audit({ id: s.user.id, label: s.user.email }, 'media_upload', 'media', r.id, undefined, { filename: r.filename }, clientIp(request));
     return json(r, 201);
   } catch (e) {

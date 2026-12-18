@@ -15,7 +15,7 @@ if (fd) {
     try {
       const files = fd.getAll('file').filter((x) => x instanceof File && x.size) as File[];
       if (!files.length) throw new Error('Choose at least one photo.');
-      for (const file of files.slice(0, 10)) await saveUpload(file, { alt: f(fd, 'alt', 200), collection: f(fd, 'collection', 30), caption: f(fd, 'caption', 300), by: s.user.email });
+      for (const file of files.slice(0, 10)) await saveUpload(file, { alt: f(fd, 'alt', 200), collection: f(fd, 'collection', 30), caption: f(fd, 'caption', 300), by: s.user.email, watermark: fbool(fd, 'watermark') });
       await audit(me, 'media_upload', 'media', null, undefined, { count: files.length }, ip(Astro));
       return done(Astro, '/admin/media', `${files.length} photo${files.length > 1 ? 's' : ''} uploaded and resized for the web.`);
     } catch (e) { return done(Astro, '/admin/media', (e as Error).message, 'err'); }
@@ -59,6 +59,7 @@ const kb = (b: number | null) => (b ? `${Math.round(b / 1024)} KB` : '');
    <div class="row"><div class="fld"><label>Photos (JPG, PNG or WebP, up to 12 MB each, 10 at a time)</label><input type="file" name="file" accept="image/jpeg,image/png,image/webp" multiple required /></div>
    <div class="fld"><label>Folder</label><select name="collection">{COLLECTIONS.map((c) => <option>{c}</option>)}</select></div></div>
    <div class="fld"><label>Describe the photo (alt text)</label><input name="alt" required minlength="4" maxlength="200" placeholder="e.g. Naikurana pods drying on the farm in Kerala" /><small>Write what a person would see. Used by Google and screen readers. You can edit each photo after upload.</small></div>
+   <label class="chk"><input type="checkbox" name="watermark" checked /> Add the Naikurana logo watermark (bottom-right corner). Untick only for lab reports, certificates or logos.</label>
    <div><button class="btn sm">Upload</button> <span class="muted">Location data inside photos is removed automatically. Each photo is saved in 3 web sizes.</span></div>
   </form></section>
  <form class="filters" method="get"><input name="q" value={q} placeholder="Search" /><select name="c"><option value="">All folders</option>{COLLECTIONS.map((c) => <option selected={c === col}>{c}</option>)}</select><button class="btn ghost sm">Filter</button></form>

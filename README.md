@@ -89,3 +89,10 @@ tests/e2e/          Playwright tests
 
 ## Still needed from JJ Herbals
 See the "Open items" section in the hand-over note: real product box photo, SVG logo, values in [SQUARE BRACKETS], lawyer review of policies and benefit pages, Razorpay live keys.
+
+## Photo watermark
+Every site photo and video carries the Naikurana logo at 40% in the bottom-right corner.
+- Built-in photos: originals are in `assets/originals/img` (not served). After adding or replacing one there, run
+  `node scripts/watermark-images.mjs` to write the marked copy to `public/img`.
+- Admin uploads (Media library) are marked automatically; untick the box for lab reports or certificates.
+- The mark uses `public/img/logo-white-300.webp` (embedded in `src/lib/watermark-logo.mjs`); regenerate that file when the final SVG logo arrives.

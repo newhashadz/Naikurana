@@ -12,6 +12,8 @@ server {
   server_name __DOMAIN__ www.__DOMAIN__;
   # certbot adds the HTTPS server block and the redirect
 
+  # One address for Google: www goes to the bare domain
+  if ($host = www.__DOMAIN__) { return 301 $scheme://__DOMAIN__$request_uri; }
   client_max_body_size 12m;           # photo uploads in the admin
   server_tokens off;
   gzip on; gzip_comp_level 5; gzip_min_length 512; gzip_vary on;

@@ -1,14 +1,15 @@
-// Image upload pipeline: validate, strip metadata (EXIF/GPS), make WebP sizes, store in Postgres.
+// Image upload pipeline: validate, strip metadata (EXIF/GPS), add the logo watermark, make WebP sizes, store in Postgres.
 import sharp from 'sharp';
 import { requireDb } from './db';
 import { clearMediaCache } from './media';
+import { watermarkComposite } from './watermark.mjs';
 
 export const MAX_UPLOAD = 12 * 1024 * 1024;
 const OK_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 const WIDTHS = [480, 960, 1600];
 export const COLLECTIONS = ['farm', 'founders', 'product-box', 'usage', 'process', 'lab', 'team', 'doctors', 'benefits', 'blog', 'other'];
 
-export async function saveUpload(file: File, meta: { alt: string; collection?: string; caption?: string; by: string }) {
+export async function saveUpload(file: File, meta: { alt: string; collection?: string; caption?: string; by: string; watermark?: boolean }) {
   if (!file || typeof file.arrayBuffer !== 'function') throw new Error('Choose a photo to upload.');
   if (file.size > MAX_UPLOAD) throw new Error('That photo is larger than 12 MB. Please use a smaller one.');
   if (!OK_MIME.includes(file.type)) throw new Error('Please upload a JPG, PNG or WebP photo.');
@@ -27,7 +28,12 @@ export async function saveUpload(file: File, meta: { alt: string; collection?: s
   const uniq = [...new Set(widths)].sort((a, b) => a - b);
   const out: { w: number; h: number; data: Buffer }[] = [];
   for (const w of uniq) {
-    const data = await base.clone().resize({ width: w, withoutEnlargement: true }).webp({ quality: 74, effort: 5 }).toBuffer();
+    let img = base.clone().resize({ width: w, withoutEnlargement: true });
+    if (meta.watermark !== false) {
+      const r = await img.png().toBuffer({ resolveWithObject: true }); // resize first, then mark at the final size
+      img = sharp(r.data).composite([await watermarkComposite(r.info.width, r.info.height)]);
+    }
+    const data = await img.webp({ quality: 74, effort: 5 }).toBuffer();
     out.push({ w, h: Math.round((H / W) * w), data });
   }
   const sql = requireDb();

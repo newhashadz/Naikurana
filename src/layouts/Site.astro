@@ -61,6 +61,8 @@ const year = new Date().getFullYear();
 {s.analytics.bing_verification && <meta name="msvalidate.01" content={s.analytics.bing_verification} />}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="icon" href="/favicon.ico" sizes="48x48" />
+<link rel="manifest" href="/site.webmanifest" />
 <link rel="alternate" type="application/rss+xml" title="Naikurana articles" href="/learn/rss.xml" />
 <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin />
 {(p.preload || []).map((x) => <link rel="preload" as="image" href={x.href} imagesrcset={x.srcset} imagesizes={x.srcset ? '100vw' : undefined} media={x.media} fetchpriority="high" />)}
