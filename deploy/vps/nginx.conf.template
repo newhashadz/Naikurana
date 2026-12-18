@@ -1,0 +1,51 @@
+# Naikurana: Nginx in front of the Node server. Installed by deploy/vps/install.sh (__DOMAIN__ and __APP__ are filled in).
+proxy_cache_path /var/cache/nginx/naikurana levels=1:2 keys_zone=nk:20m max_size=1g inactive=7d use_temp_path=off;
+
+# Cache only what the app marks as public (pages send "Netlify-CDN-Cache-Control: ... durable ..."), never admin or carts.
+map $upstream_http_netlify_cdn_cache_control $nk_nocache { default 1; ~durable 0; }
+map $http_cookie $nk_admin { default 0; ~nk_admin= 1; }
+map $request_uri $nk_skip { default 0; ~^/(admin|api|cart|checkout|order|track) 1; ~[?&]preview= 1; }
+
+server {
+  listen 80;
+  listen [::]:80;
+  server_name __DOMAIN__ www.__DOMAIN__;
+  # certbot adds the HTTPS server block and the redirect
+
+  client_max_body_size 12m;           # photo uploads in the admin
+  server_tokens off;
+  gzip on; gzip_comp_level 5; gzip_min_length 512; gzip_vary on;
+  gzip_types text/css application/javascript application/json image/svg+xml text/plain application/xml application/rss+xml;
+
+  # Built files never change name: serve them straight from disk
+  location /_astro/ { root __APP__/dist/client; expires 1y; add_header Cache-Control "public, max-age=31536000, immutable"; try_files $uri =404; }
+  location /fonts/  { root __APP__/dist/client; expires 1y; add_header Cache-Control "public, max-age=31536000, immutable"; try_files $uri =404; }
+  location /img/    { root __APP__/dist/client; add_header Cache-Control "public, max-age=2592000, stale-while-revalidate=86400"; try_files $uri @app; }
+  location /js/     { root __APP__/dist/client; add_header Cache-Control "public, max-age=3600, stale-while-revalidate=86400"; try_files $uri @app; }
+
+  # Uploaded photos (stored in the database, never change for a given URL)
+  location /media/ {
+    proxy_pass http://127.0.0.1:4321;
+    include /etc/nginx/snippets/naikurana-proxy.conf;
+    proxy_cache nk; proxy_cache_valid 200 30d; proxy_cache_valid 404 1m;
+  }
+
+  location / {
+    try_files /__nk_never__ @app;
+  }
+  location @app {
+    proxy_pass http://127.0.0.1:4321;
+    include /etc/nginx/snippets/naikurana-proxy.conf;
+    # Short page cache: admin edits show within a minute
+    proxy_cache nk;
+    proxy_cache_key $scheme$host$request_uri;
+    proxy_cache_valid 200 301 60s;
+    proxy_ignore_headers Cache-Control Expires;
+    proxy_cache_use_stale error timeout updating http_500 http_502 http_503;
+    proxy_cache_background_update on;
+    proxy_cache_lock on;
+    proxy_cache_bypass $nk_admin $nk_skip;
+    proxy_no_cache $nk_nocache $nk_admin $nk_skip;
+    add_header X-Cache $upstream_cache_status always;
+  }
+}

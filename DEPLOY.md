@@ -1,4 +1,11 @@
-# Deploying Naikurana to Netlify
+# Deploying Naikurana
+
+**Recommended (current): your own VPS + Supabase.** Follow [deploy/vps/README.md](deploy/vps/README.md):
+one installer sets up Node, Nginx, HTTPS, the Supabase database and auto-updates from GitHub.
+
+The Netlify route below still works if you ever want it.
+
+# Alternative: Netlify
 
 About 30 minutes. You need: a GitHub account, a Netlify account, a Razorpay account (KYC done), and a Postgres database.
 Nothing here deploys by itself: you push the code and connect it.

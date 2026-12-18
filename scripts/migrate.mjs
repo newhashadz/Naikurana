@@ -18,5 +18,8 @@ for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
   await sql.begin(async (tx) => { await tx.unsafe(text); await tx`insert into schema_migrations(name) values (${f})`; });
   console.log('applied', f);
 }
+// Run every time (idempotent): e.g. keep Supabase's public API locked out of new tables too.
+const always = path.join(dir, '..', 'always');
+if (fs.existsSync(always)) for (const f of fs.readdirSync(always).filter((f) => f.endsWith('.sql')).sort()) await sql.unsafe(fs.readFileSync(path.join(always, f), 'utf8'));
 console.log('migrations up to date');
 await sql.end();

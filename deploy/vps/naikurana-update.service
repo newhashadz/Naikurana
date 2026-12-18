@@ -1,0 +1,7 @@
+[Unit]
+Description=Naikurana auto-update from GitHub
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/bin/bash __APP__/deploy/vps/update.sh --auto
+TimeoutStartSec=900
