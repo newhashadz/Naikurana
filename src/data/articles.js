@@ -1,4 +1,5 @@
 // Seed Learn articles (Doc 49 §12 queue). More are drafted from Admin → AI blog, then reviewed by a person.
+import { ARTICLES_2 } from './articles-2.js';
 export const ARTICLES = [
   {
     slug: 'mucuna-pruriens-velvet-bean', category: 'Science', title: 'Mucuna Pruriens (Velvet Bean): A Complete Guide',
@@ -96,4 +97,5 @@ Read the full [science page](/science/l-dopa-and-dopamine).`,
 A morning cup of Naikurana gives natural plant protein and natural L-DOPA, and a night cup after dinner supports rest. See [Naikurana for office workers](/benefits/office-workers).`,
     faqs: [],
   },
+  ...ARTICLES_2,
 ];

@@ -1,0 +1,85 @@
+---
+import Admin from '../../../layouts/Admin.astro';
+import { guard } from '../../../lib/admin';
+import { requireDb } from '../../../lib/db';
+import { getSettings } from '../../../lib/settings';
+import { fmtDate } from '../../../lib/util';
+const s = guard(Astro, 'seo.edit'); if (s instanceof Response) return s;
+const sql = requireDb();
+const st: any = await getSettings();
+// Live numbers so the routine shows what is already running on autopilot.
+const [n] = await sql<any[]>`select
+  (select count(*) from articles where status = 'published')::int live,
+  (select count(*) from articles where status = 'published' and published_at > now() - interval '30 days')::int month_n,
+  (select count(*) from articles where publish_at is not null and status <> 'archived')::int scheduled,
+  (select count(*) from articles where status in ('draft','in_review') and publish_at is null)::int review,
+  (select count(*) from ai_blog_topics where status = 'queued')::int queued,
+  (select count(*) from ai_blog_topics where status = 'skipped')::int ideas,
+  (select count(*) from videos where active)::int videos,
+  (select count(*) from videos where not active)::int hidden_videos,
+  (select count(*) from reviews where status = 'approved')::int reviews,
+  (select count(*) from articles where status = 'published' and coalesce(updated_at, published_at) < now() - interval '180 days')::int stale`;
+const next = await sql<any[]>`select title, publish_at, id from articles where publish_at is not null and status <> 'archived' order by publish_at limit 6`;
+const auto = [
+  ['Publishing scheduled articles', 'Every 15 minutes', 'Articles with a publish date go live by themselves after the wording check.'],
+  ['Telling search engines', 'On every publish', 'New and changed pages are sent to Bing, Yandex and others by IndexNow; Google reads the sitemap.'],
+  ['AI article drafts', st.ai_blog.enabled ? `${st.ai_blog.per_week} a week` : 'Off (switch on in AI blog writer)', 'Claude writes from the topic queue; drafts wait for a human reviewer, or are scheduled 48 hours ahead if auto-schedule is on.'],
+  ['Cover photos for articles', 'Every 15 minutes', 'Articles without a cover get a fitting farm or family photo.'],
+  ['New YouTube videos', st.videos?.auto_import ? 'Every 6 hours' : 'Off', 'New uploads on the channel appear in Admin → Videos.'],
+  ['Structured data', 'Always', 'Product, FAQ, HowTo, Article, Video, Breadcrumb and Organization data on every page for Google and AI answers.'],
+  ['AI answer files', 'Always', '/llms.txt and /llms-full.txt give ChatGPT, Gemini, Claude and Perplexity accurate facts to quote.'],
+];
+const weekly = [
+  ['Monday', 'Google Search Console → Performance: note top 10 queries and pages; any page in position 8 to 20 is a quick win (improve its title, add an FAQ, link to it from an article).'],
+  ['Monday', 'Admin → SEO health: fix every red “Fix” item.'],
+  ['Wednesday', 'Review AI drafts (Articles → Waiting for review): check facts, add “Reviewed by”, publish or schedule.'],
+  ['Thursday', 'Post 2 to 3 Reels/Shorts from the article share kits; paste the links in Admin → Videos.'],
+  ['Friday', 'Reply to every Google review and WhatsApp enquiry; approve real reviews in Admin → Reviews.'],
+];
+const monthly = [
+  ['Week 1', 'Plan: pick 8 topics for the month in AI blog writer (mix: 4 buying guides, 2 farm/process, 2 family/lifestyle). Queue them.'],
+  ['Week 1', 'Check the sales funnel (SEO health → Sales funnel by source). Fix the biggest drop: product page, cart or checkout.'],
+  ['Week 2', 'Refresh 2 older articles: new facts, one new FAQ, better title. Re-publish.'],
+  ['Week 2', 'Add 1 new comparison or “how to choose” page that targets a buying keyword (for example kaunch beej powder price).'],
+  ['Week 3', 'Get 2 to 3 honest mentions: a Kerala food blog, a YouTube cook, a local news story about the farm, or a supplier directory. No paid links.'],
+  ['Week 3', 'Google Business Profile: post 4 updates with farm photos, answer new questions, ask happy buyers for a review.'],
+  ['Week 4', 'AI visibility check: ask ChatGPT, Gemini and Perplexity 10 buyer questions (e.g. “best Mucuna pruriens powder in India”, “what is Naikurana”). Note if we are named; write an article for each question where we are missing.'],
+  ['Week 4', 'Report: visitors, search visits, orders, revenue, top 5 pages, top 5 queries. Compare with last month and set next month’s 3 priorities.'],
+];
+const quarterly = [
+  'Review the keyword map: one main keyword per page, no two pages chasing the same search.',
+  'Speed check on a phone (PageSpeed Insights): keep the largest image under 200 KB.',
+  'Update lab results and batch reports; refresh the quality page.',
+  'One bigger piece people link to: a farm-to-pack video, a harvest photo story, or a simple study of our own lab data across batches.',
+];
+---
+<Admin title="SEO monthly plan" wide>
+ <div class="kpis">
+  <div class="kpi"><small>Live articles</small><b>{n.live}</b><span>{n.month_n} new in 30 days</span></div>
+  <div class="kpi"><small>Scheduled to publish</small><b>{n.scheduled}</b><span>goes live by itself</span></div>
+  <div class="kpi"><small>Waiting for review</small><b><a href="/admin/articles?status=in_review">{n.review}</a></b></div>
+  <div class="kpi"><small>AI topic queue</small><b><a href="/admin/ai">{n.queued}</a></b><span>{n.ideas} ideas ready to queue</span></div>
+  <div class="kpi"><small>Videos on site</small><b><a href="/admin/videos">{n.videos}</a></b><span>{n.hidden_videos} waiting</span></div>
+  <div class="kpi"><small>Articles to refresh</small><b>{n.stale}</b><span>older than 6 months</span></div>
+ </div>
+ <section class="card"><h2>Coming up (publishes automatically)</h2>
+  {next.length === 0 ? <p class="muted">Nothing scheduled. Queue topics in the AI blog writer or set a publish date on an article.</p> :
+  <table class="t"><tbody>{next.map((a) => <tr><td><a href={`/admin/articles/${a.id}`}>{a.title}</a></td><td class="right">{fmtDate(a.publish_at)}</td></tr>)}</tbody></table>}
+ </section>
+ <section class="card"><h2>Running on autopilot</h2><div class="tw"><table class="t"><thead><tr><th>What</th><th>How often</th><th>Notes</th></tr></thead><tbody>
+  {auto.map(([a, b, c]) => <tr><td><b>{a}</b></td><td>{b}</td><td class="muted">{c}</td></tr>)}</tbody></table></div></section>
+ <div class="grid2">
+  <section class="card"><h2>Every week (about 2 hours)</h2><ul class="issues">{weekly.map(([d, t]) => <li><b>{d}:</b> {t}</li>)}</ul></section>
+  <section class="card"><h2>Every month</h2><ul class="issues">{monthly.map(([d, t]) => <li><b>{d}:</b> {t}</li>)}</ul></section>
+ </div>
+ <section class="card"><h2>Every 3 months</h2><ul class="issues">{quarterly.map((t) => <li>{t}</li>)}</ul></section>
+ <section class="card"><h2>Monthly targets for the first 6 months</h2><div class="tw"><table class="t"><thead><tr><th>Month</th><th>New articles</th><th>Reels / Shorts</th><th>Reviews</th><th>Goal</th></tr></thead><tbody>
+  {[['1', '8', '8', '10', 'All pages indexed in Google and Bing; brand searches (Naikurana, Naikkurana) show us first'],
+    ['2', '8', '10', '20', 'Rank on page 1 for 5 long questions (e.g. naikurana in english, why naikurana itches)'],
+    ['3', '8', '12', '30', 'First orders from Google search; named by at least one AI assistant for “what is Naikurana”'],
+    ['4', '6 + 2 refreshes', '12', '45', 'Page 1 for 2 buying keywords (naikurana price, kapikachu powder)'],
+    ['5', '6 + 2 refreshes', '12', '60', 'Search brings 25% of visitors'],
+    ['6', '6 + 2 refreshes', '12', '80', 'Search and AI bring a third of orders']].map(([m, a, r, v, g]) => <tr><td>{m}</td><td>{a}</td><td>{r}</td><td>{v}</td><td>{g}</td></tr>)}</tbody></table></div>
+  <p class="muted">Full plan of action, keyword list and go-to-market steps: see the plan document shared in the project.</p></section>
+ <style is:global>.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}@media(max-width:1000px){.grid2{grid-template-columns:1fr}}</style>
+</Admin>

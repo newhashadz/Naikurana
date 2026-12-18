@@ -120,6 +120,23 @@ export const DEFAULT_SETTINGS = {
     credit_note: 'The ₹100 fee is credited to your first Naikurana order.',
     days_ahead: 14,
     min_notice_hours: 3,
+    // Customers choose a day and one of these parts of the day (India time). The doctor calls within that window.
+    periods: [
+      { key: 'morning', label: 'Morning', from: '09:00', to: '12:00' },
+      { key: 'afternoon', label: 'Afternoon', from: '12:00', to: '16:00' },
+      { key: 'evening', label: 'Evening', from: '16:00', to: '21:00' },
+    ],
+  },
+  watermark: {
+    opacity: 0.5,          // 0.4 to 0.6
+    position: 'bottom-center', // bottom-center or bottom-right
+    size: 0.24,            // logo width as a share of the photo width
+  },
+  videos: {
+    youtube_channel_id: 'UCk4gyfxPM4ncF0mDU_GTy9g', // new uploads on this channel are added to the gallery automatically
+    auto_import: true,
+    auto_show: false,      // false = imported videos wait for "Show on site" in Admin → Videos
+    import_collection: 'gallery',
   },
   merchant: { brand: 'Naikurana', google_category: 'Health & Beauty > Health Care > Fitness & Nutrition > Vitamins & Supplements' },
 };

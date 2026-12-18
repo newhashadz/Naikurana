@@ -38,6 +38,43 @@ export async function freeSlots(sql: Sql, daysAhead = 14, minNoticeHours = 3) {
   return byDay;
 }
 
+// ───── Morning / Afternoon / Evening ─────
+// Customers pick a day and a part of the day. Behind the scenes the booking takes the first free call slot of an
+// available doctor in that part of the day, so two people never get the same doctor at the same time.
+export type PeriodKey = 'morning' | 'afternoon' | 'evening';
+export interface PeriodDef { key: PeriodKey; label: string; from: string; to: string }
+export const DEFAULT_PERIODS: PeriodDef[] = [
+  { key: 'morning', label: 'Morning', from: '09:00', to: '12:00' },
+  { key: 'afternoon', label: 'Afternoon', from: '12:00', to: '16:00' },
+  { key: 'evening', label: 'Evening', from: '16:00', to: '21:00' },
+];
+export interface PeriodSlot { key: PeriodKey; label: string; range: string; start: string; doctor_id: string; left: number }
+const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + (m || 0); };
+const hm12 = (hm: string) => { const m = toMin(hm); return `${Math.floor(m / 60) % 12 || 12}${m % 60 ? ':' + String(m % 60).padStart(2, '0') : ''} ${m >= 720 ? 'pm' : 'am'}`; };
+export const periodRange = (p: PeriodDef) => `${hm12(p.from)} – ${hm12(p.to)}`;
+export const periodsOf = (st: { periods?: PeriodDef[] }) => (Array.isArray(st.periods) && st.periods.length ? st.periods : DEFAULT_PERIODS);
+/** IST minutes after midnight for a UTC instant. */
+const istMinutes = (iso: string) => { const d = new Date(new Date(iso).getTime() + IST * 60_000); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+export const periodOf = (iso: string | Date, periods: PeriodDef[] = DEFAULT_PERIODS) => {
+  const m = istMinutes(new Date(iso).toISOString());
+  return periods.find((p) => m >= toMin(p.from) && m < toMin(p.to)) || null;
+};
+
+/** For each day: which parts of the day still have a free call, with the slot that will be used. */
+export async function freePeriods(sql: Sql, daysAhead = 14, minNoticeHours = 3, periods: PeriodDef[] = DEFAULT_PERIODS) {
+  const days = await freeSlots(sql, daysAhead, minNoticeHours);
+  const out = new Map<string, PeriodSlot[]>();
+  for (const [day, slots] of days) {
+    const list: PeriodSlot[] = [];
+    for (const p of periods) {
+      const inP = slots.filter((x) => { const m = istMinutes(x.start); return m >= toMin(p.from) && m < toMin(p.to); });
+      if (inP.length) list.push({ key: p.key, label: p.label, range: periodRange(p), start: inP[0].start, doctor_id: inP[0].doctor_id, left: inP.length });
+    }
+    if (list.length) out.set(day, list);
+  }
+  return out;
+}
+
 export async function confirmConsult(sql: Sql, c: { id: string; status: string; fee_paise: number }, p: RzpPayment) {
   await upsertPayment(sql, { consultationId: c.id }, p);
   const code = 'DOC' + crypto.randomBytes(3).toString('hex').toUpperCase();

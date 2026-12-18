@@ -22,7 +22,9 @@ const SECTIONS: [string, string, string][] = [
   ['rail', 'Photo rail captions', ''],
   ['chat', 'Chat button', 'Mode "whatsapp_link" opens WhatsApp. Pages listed under "hide on" show no button.'],
   ['analytics', 'Analytics and search tools', 'GA4 is optional and only loads after the visitor accepts. Verification codes come from Google Search Console and Bing Webmaster Tools.'],
-  ['consult', 'Doctor consultations', 'Fee in paise.'],
+  ['consult', 'Doctor calls', 'Fee in paise. Periods: the Morning, Afternoon and Evening windows customers choose from (India time, 24-hour clock). Keep the keys morning, afternoon and evening.'],
+  ['watermark', 'Photo watermark', 'The Naikurana logo on every uploaded photo. Opacity 0.4 to 0.6 (0.5 = half visible). Position bottom-center or bottom-right. Size = logo width as a share of the photo width (0.15 to 0.35). Applies to photos uploaded after you save.'],
+  ['videos', 'Videos (YouTube and Reels)', 'New videos on this YouTube channel are added to Admin → Videos every few hours. With "auto show" off they wait until you tick Show on site.'],
   ['merchant', 'Google Merchant feed', ''],
 ];
 const LABEL = (k: string) => k.replace(/_paise$/, ' (paise)').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -77,7 +79,7 @@ const fields = (def: any, val: any, path: string[]): any[] => {
      : x.kind === 'bool' ? <label class="chk"><input type="checkbox" name={x.name} checked={!!x.value} />{x.label}</label>
      : x.kind === 'area' || x.kind === 'lines' ? <div class="fld" style="grid-column:1/-1"><label>{x.label}</label><textarea name={x.name} rows={x.kind === 'lines' ? 5 : 3}>{x.value}</textarea></div>
      : x.kind === 'json' ? <div class="fld" style="grid-column:1/-1"><label>{x.label}</label><textarea name={x.name} rows="10" style="font:13px/1.4 ui-monospace,monospace">{x.value}</textarea></div>
-     : <div class="fld"><label>{x.label}</label><input name={x.name} value={String(x.value)} type={x.kind === 'num' ? 'number' : 'text'} /></div>); })(fields(D[k], cur[k], [k]))}
+     : <div class="fld"><label>{x.label}</label><input name={x.name} value={String(x.value)} type={x.kind === 'num' ? 'number' : 'text'} step={x.kind === 'num' ? 'any' : undefined} /></div>); })(fields(D[k], cur[k], [k]))}
    <div><button class="btn sm">Save {l.toLowerCase()}</button></div>
   </form></section>)}
  <style is:global>fieldset.grp2{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0}fieldset.grp2 legend{font-weight:700;color:var(--forest);padding:0 6px}</style>

@@ -5,6 +5,8 @@ import { check } from './compliance';
 import { afterPublish, pagePath } from './publish';
 import { kickAiQueue } from './jobs';
 import { audit } from './audit';
+import { importYoutubeFeed } from './videos';
+import { autoCoverForArticles } from './aiblog';
 
 const SYS = { id: null, label: 'Scheduler' };
 
@@ -45,7 +47,11 @@ export async function runCron() {
   const c = await sql`update consultations set status = 'payment_failed', updated_at = now() where status = 'pending_payment' and created_at < now() - interval '30 minutes'`;
   const o = await sql`update orders set status = 'payment_failed', updated_at = now() where status = 'pending_payment' and created_at < now() - interval '48 hours'`;
   out.expired = { consultations: c.count, orders: o.count };
-  // 4. AI writer (respects the weekly limit)
+  // 4. New YouTube uploads → Admin → Videos (at most every 6 hours)
+  try { out.videos = await importYoutubeFeed(); } catch (e) { out.videos = (e as Error).message; }
+  // 5. Articles without a cover photo get one from the media library (better for Google Discover and sharing)
+  try { out.covers = await autoCoverForArticles(); } catch (e) { out.covers = (e as Error).message; }
+  // 6. AI writer (respects the weekly limit)
   if (st.ai_blog.enabled) { try { await kickAiQueue({ max: 1 }); out.ai = 'started'; } catch (e) { out.ai = (e as Error).message; } }
   return out;
 }

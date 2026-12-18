@@ -21,10 +21,22 @@ const { issues, score, counts } = await seoAudit();
 const st = await getSettings();
 const indexing = isProd() || env('ALLOW_INDEXING') === '1';
 const days = 28;
-const search = await sql<any[]>`select source, count(*)::int n from events where type = 'pageview' and at > now() - make_interval(days => ${days}) and source in ('google','bing','duckduckgo','yahoo','chatgpt','perplexity','gemini','copilot') group by source order by n desc`;
-const land = await sql<any[]>`select path, count(*)::int n from events where type = 'pageview' and at > now() - make_interval(days => ${days}) and source in ('google','bing','duckduckgo','yahoo') group by path order by n desc limit 15`;
+const search = await sql<any[]>`select source, count(*)::int n from events where type = 'page_view' and at > now() - make_interval(days => ${days}) and source in ('google','bing','duckduckgo','yahoo','chatgpt','perplexity','gemini','copilot') group by source order by n desc`;
+const land = await sql<any[]>`select path, count(*)::int n from events where type = 'page_view' and at > now() - make_interval(days => ${days}) and source in ('google','bing','duckduckgo','yahoo') group by path order by n desc limit 15`;
 const kws = await sql<any[]>`select '/' || slug as path, title, seo->>'keyword' kw from pages where status = 'published' and coalesce(seo->>'keyword','') <> '' union all select '/learn/' || slug, title, target_keyword from articles where status = 'published' and coalesce(target_keyword,'') <> '' order by 1`;
 const base = siteUrl();
+// Sales funnel by traffic source: visitors → product page → add to cart → checkout → purchase (30 days, first-party events)
+const funnel = await sql<any[]>`with v as (select sid, coalesce(nullif(source,''), case when ref is null then 'direct' else 'referral' end) src from events where type = 'page_view' and at > now() - interval '30 days' and sid is not null),
+  first as (select distinct on (sid) sid, src from v order by sid),
+  e as (select sid, type, path from events where at > now() - interval '30 days' and sid is not null)
+  select f.src, count(distinct f.sid)::int visitors,
+    count(distinct e.sid) filter (where e.type = 'page_view' and e.path like '/shop/%')::int product,
+    count(distinct e.sid) filter (where e.type = 'add_to_cart')::int cart,
+    count(distinct e.sid) filter (where e.type = 'begin_checkout')::int checkout,
+    count(distinct e.sid) filter (where e.type = 'purchase')::int bought,
+    count(distinct e.sid) filter (where e.type = 'wa_click')::int whatsapp
+  from first f left join e on e.sid = f.sid group by f.src order by visitors desc limit 12`;
+const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '–');
 ---
 <Admin title="SEO health">
  <div class="kpis">
@@ -38,13 +50,20 @@ const base = siteUrl();
   <li class={st.analytics.gsc_verification ? '' : 'bad'}>{st.analytics.gsc_verification ? '✓ Google Search Console verification code is set.' : <>Google Search Console not verified. Add the code in <a href="/admin/settings#analytics">Settings → Analytics</a>, then submit <code>{base}/sitemap.xml</code>.</>}</li>
   <li class={st.analytics.bing_verification ? '' : 'warn'}>{st.analytics.bing_verification ? '✓ Bing Webmaster Tools verification code is set.' : 'Bing Webmaster Tools not verified (Bing also feeds ChatGPT search and Copilot).'}</li>
   <li class={st.analytics.indexnow_key ? '' : 'warn'}>{st.analytics.indexnow_key ? '✓ IndexNow key set: new pages are sent to Bing the moment you publish.' : 'IndexNow key not set. Add any 32-character random text in Settings → Analytics.'}</li>
-  <li>Sitemaps: <a href="/sitemap.xml" target="_blank">sitemap.xml</a> · Product feed for Google Merchant Center: <a href="/feeds/google-merchant.xml" target="_blank">google-merchant.xml</a> · AI summary: <a href="/llms.txt" target="_blank">llms.txt</a></li>
+  <li>Sitemaps: <a href="/sitemap.xml" target="_blank">sitemap.xml</a> · Product feed for Google Merchant Center: <a href="/feeds/google-merchant.xml" target="_blank">google-merchant.xml</a> · AI summary: <a href="/llms.txt" target="_blank">llms.txt</a> and full text <a href="/llms-full.txt" target="_blank">llms-full.txt</a> · <a href="/robots.txt" target="_blank">robots.txt</a> welcomes AI search bots</li>
+  <li>{(await sql`select count(*)::int n from articles where status in ('draft','in_review') and publish_at is not null`)[0].n} articles scheduled to publish automatically · {(await sql`select count(*)::int n from ai_blog_topics where status = 'queued'`)[0].n} topics waiting for the AI writer · <a href="/admin/ai">AI blog writer</a></li>
  </ul>
  <form method="post" style="margin-top:10px"><input type="hidden" name="_csrf" value={s.csrf} /><button class="btn ghost sm" name="action" value="indexnow">Send every page to IndexNow now</button></form></section>
  <section class="card"><h2>Things to fix ({issues.length})</h2>{issues.length === 0 ? <p>Nothing to fix. Well done.</p> :
   <div class="tw"><table class="t"><thead><tr><th></th><th>Page</th><th>Issue</th><th></th></tr></thead><tbody>
    {issues.sort((a, b) => (a.level === b.level ? 0 : a.level === 'bad' ? -1 : 1)).map((i) => <tr><td><span class="pill" style={i.level === 'bad' ? 'background:#fde8e6;color:var(--red)' : 'background:#fff4dc;color:var(--amber)'}>{i.level === 'bad' ? 'Fix' : 'Improve'}</span></td><td><b>{i.title}</b><br /><small class="muted">{i.path}</small></td><td>{i.msg}</td><td><a class="btn ghost sm" href={i.edit}>Edit</a></td></tr>)}
   </tbody></table></div>}</section>
+ <section class="card"><h2>Sales funnel by source (30 days)</h2>
+  <p class="muted">Where buyers drop off. If many reach the product page but few add to cart, improve the product page and offers; if many start checkout but few pay, follow up unpaid checkouts on WhatsApp. Full routine: <a href="/admin/seo/plan">SEO monthly plan</a>.</p>
+  {funnel.length === 0 ? <p class="muted">No visits recorded yet.</p> : <div class="tw"><table class="t"><thead><tr><th>Source</th><th class="right">Visitors</th><th class="right">Product page</th><th class="right">Add to cart</th><th class="right">Checkout</th><th class="right">Bought</th><th class="right">WhatsApp</th></tr></thead><tbody>
+   {funnel.map((x) => <tr><td>{x.src}</td><td class="right">{x.visitors}</td><td class="right">{x.product} <small class="muted">{pct(x.product, x.visitors)}</small></td><td class="right">{x.cart} <small class="muted">{pct(x.cart, x.product)}</small></td><td class="right">{x.checkout} <small class="muted">{pct(x.checkout, x.cart)}</small></td><td class="right">{x.bought} <small class="muted">{pct(x.bought, x.checkout)}</small></td><td class="right">{x.whatsapp}</td></tr>)}
+  </tbody></table></div>}
+ </section>
  <div class="row" style="align-items:start">
   <section class="card"><h2>Visits from search and AI ({days} days)</h2>{search.length === 0 ? <p class="muted">No search visits recorded yet.</p> : <table class="t"><tbody>{search.map((x) => <tr><td>{x.source}</td><td class="right">{x.n}</td></tr>)}</tbody></table>}
    <h2 style="margin-top:16px">Top pages from search</h2>{land.length === 0 ? <p class="muted">None yet.</p> : <table class="t"><tbody>{land.map((x) => <tr><td><code>{x.path}</code></td><td class="right">{x.n}</td></tr>)}</tbody></table>}

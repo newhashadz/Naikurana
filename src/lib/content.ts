@@ -44,12 +44,12 @@ export async function getArticles(opts: { limit?: number; category?: string } = 
   return safeRead(
     (sql) => sql<Article[]>`select * from articles where status = 'published' and (published_at is null or published_at <= now())
       ${opts.category ? sql`and category = ${opts.category}` : sql``} order by published_at desc nulls last limit ${limit}`,
-    (ARTICLES as unknown as Article[]).filter((a) => !opts.category || a.category === opts.category).slice(0, limit).map((a) => ({ ...a, status: 'published', seo: {}, sources: [], author: 'Naikurana team' })),
+    (ARTICLES as unknown as Article[]).filter((a) => (a as any).publish_in_days == null && (!opts.category || a.category === opts.category)).slice(0, limit).map((a) => ({ ...a, status: 'published', seo: {}, sources: [], author: 'Naikurana team' })),
   );
 }
 
 export async function getArticle(slug: string, opts: { preview?: boolean } = {}) {
-  const fallback = (ARTICLES as unknown as Article[]).find((a) => a.slug === slug);
+  const fallback = (ARTICLES as unknown as Article[]).find((a) => a.slug === slug && (a as any).publish_in_days == null);
   const row = await safeRead(async (sql) => {
     const [a] = await sql<Article[]>`select * from articles where slug = ${slug} limit 1`;
     return a ?? null;

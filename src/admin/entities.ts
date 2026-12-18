@@ -1,7 +1,7 @@
 // Simple admin screens are described here once; /admin/r/<entity> renders the list and the edit form.
 import type { Perm } from '../lib/auth';
 
-export type FieldType = 'text' | 'textarea' | 'number' | 'money' | 'bool' | 'select' | 'date' | 'datetime' | 'tags' | 'json' | 'readonly' | 'password' | 'image';
+export type FieldType = 'hours' | 'text' | 'textarea' | 'number' | 'money' | 'bool' | 'select' | 'date' | 'datetime' | 'tags' | 'json' | 'readonly' | 'password' | 'image';
 export interface Field { name: string; label: string; type: FieldType; options?: string[]; required?: boolean; help?: string; max?: number; upper?: boolean; createOnly?: boolean }
 export interface Entity {
   table: string; title: string; singular: string; perm: Perm; key?: string; order: string; columns: [string, string][];
@@ -81,12 +81,12 @@ export const ENTITIES: Record<string, Entity> = {
   },
   doctors: {
     table: 'doctors', title: 'Doctors', singular: 'doctor', perm: 'consult.manage', order: 'sort', canCreate: true, canDelete: false, purge: ['site'],
-    help: 'A doctor\'s name and photo show on the site only when Published is on, which needs their written consent and registration number. Bookable doctors take calls even when not published ("our Ayurvedic doctor").',
-    columns: [['name', 'Name'], ['qualification', 'Qualification'], ['reg_no', 'Reg. no.'], ['published', 'Published'], ['active', 'Bookable']],
+    help: 'Published = name, photo and details show in the Doctors section of the site. Add the registration number when you have it (it is shown with the profile). Bookable = takes calls. Photos get the logo watermark automatically.',
+    columns: [['name', 'Name'], ['qualification', 'Qualification'], ['reg_no', 'Reg. no.'], ['published', 'Published'], ['active', 'Bookable'], ['sort', 'Order']],
     fields: [{ name: 'slug', label: 'Slug', type: 'text', required: true, createOnly: true }, { name: 'name', label: 'Name', type: 'text', required: true }, { name: 'title', label: 'Title', type: 'text' },
       { name: 'qualification', label: 'Qualification', type: 'text' }, { name: 'reg_no', label: 'Registration number', type: 'text' }, { name: 'languages', label: 'Languages', type: 'tags' },
-      { name: 'bio', label: 'Short bio', type: 'textarea' }, { name: 'photo', label: 'Photo', type: 'image' }, { name: 'fee_paise', label: 'Fee (₹)', type: 'money' }, { name: 'slot_minutes', label: 'Minutes per call', type: 'number' },
-      { name: 'weekly_hours', label: 'Weekly hours (JSON)', type: 'json', help: 'e.g. {"mon":[["18:00","20:00"]],"sat":[["10:00","13:00"]]} in India time' },
+      { name: 'focus', label: 'Focus areas (one line)', type: 'text', max: 120 }, { name: 'bio', label: 'Short bio', type: 'textarea' }, { name: 'photo', label: 'Photo', type: 'image' }, { name: 'fee_paise', label: 'Fee (₹)', type: 'money' }, { name: 'slot_minutes', label: 'Minutes per call', type: 'number' },
+      { name: 'weekly_hours', label: 'When this doctor takes calls', type: 'hours', help: 'Tick the parts of the day for each weekday. Customers book Morning, Afternoon or Evening; the times come from Settings → Doctor calls.' },
       { name: 'consent_on_file', label: 'Written consent to be shown on the site is on file', type: 'bool' }, { name: 'published', label: 'Published on site', type: 'bool' }, { name: 'active', label: 'Bookable', type: 'bool' }, { name: 'sort', label: 'Order', type: 'number' }],
   },
   batches: {
@@ -105,11 +105,12 @@ export const ENTITIES: Record<string, Entity> = {
   },
   staff: {
     table: 'staff_users', title: 'Users and roles', singular: 'user', perm: 'users.manage', order: 'created_at', canCreate: true, canDelete: false,
-    help: 'Owner: everything, including legal OK. Admin: everything except legal OK. Editor: pages, articles, media, popups, reviews. Ops: orders and stock. Finance: orders, refunds, coupons, price requests. Support: orders, customers, leads, bookings. Doctor: own bookings only. Owners, admins and finance must use two-step sign-in.',
+    help: 'Owner: everything, including legal OK. Admin: everything except legal OK. Editor: pages, articles, media, popups, reviews. Ops: orders and stock. Finance: orders, refunds, coupons, price requests. Support: orders, customers, leads, bookings. Doctor: own bookings only. Owners, admins and finance must use two-step sign-in. Each person links their own authenticator apps (up to 5) under My account.',
     columns: [['name', 'Name'], ['email', 'Email'], ['role', 'Role'], ['mfa_enabled', 'Two-step'], ['active', 'Active'], ['last_login_at', 'Last sign-in']],
     fields: [{ name: 'email', label: 'Email', type: 'text', required: true, createOnly: true }, { name: 'name', label: 'Name', type: 'text', required: true },
       { name: 'role', label: 'Role', type: 'select', options: ['owner', 'admin', 'editor', 'ops', 'finance', 'support', 'viewer', 'doctor'], required: true },
       { name: 'password', label: 'Set a new password (optional)', type: 'password', help: 'At least 12 characters. They must change it at next sign-in.' },
-      { name: 'active', label: 'Active (untick to block sign-in)', type: 'bool' }, { name: 'mfa_enabled', label: 'Two-step sign-in on', type: 'readonly' }],
+      { name: 'active', label: 'Active (untick to block sign-in)', type: 'bool' }, { name: 'mfa_enabled', label: 'Two-step sign-in on', type: 'readonly' },
+      { name: 'reset_mfa', label: 'Reset two-step sign-in (removes all their authenticator apps and trusted devices; use when a phone is lost)', type: 'bool', createOnly: false }],
   },
 };

@@ -23,6 +23,13 @@ const ArticleOut = z.object({
   faqs: z.array(z.object({ q: z.string(), a: z.string() })).describe('3 to 5 questions people really search for, answered in 2-4 sentences each'),
   tags: z.array(z.string()).describe('2 to 5 short tags'),
   sources: z.array(z.object({ label: z.string(), url: z.string() })).describe('Only real, well-known sources you are confident exist (PubMed, NIH, FSSAI, ICMR). Empty list if unsure.'),
+  share_kit: z.object({
+    whatsapp: z.string().describe('A friendly 2-3 line WhatsApp message in English sharing the article, ending with {link}'),
+    whatsapp_ml: z.string().describe('The same WhatsApp message in simple Malayalam script, ending with {link}'),
+    instagram: z.string().describe('An Instagram caption: hook line, 3-4 short lines, "Link in bio", then 5-8 relevant hashtags'),
+    facebook: z.string().describe('A Facebook post of 3-5 short lines ending with {link}'),
+    youtube_short: z.string().describe('A 30-45 second YouTube Shorts / Reels script: hook (first 3 seconds), 3 beats, closing line. Spoken English, simple words.'),
+  }).describe('Ready-to-post social copy that follows the same wording rules as the article'),
 });
 type ArticleOut = z.infer<typeof ArticleOut>;
 
@@ -66,7 +73,16 @@ export async function generateArticle(topic: { topic: string; keyword?: string |
   const model = st.ai_blog.model || 'claude-opus-5-5';
   const words = Number(st.ai_blog.words) || 1100;
   const system = `You write articles for naikurana.com, read mostly by Indian adults aged 40 and over and their families.\n\n${await rules()}\n\nINTERNAL PAGES YOU MAY LINK TO\n${await linkList()}\n- /shop/naikurana : the product page`;
-  const user = `Write one article.\nTopic: ${topic.topic}\nMain keyword: ${topic.keyword || topic.topic}\nCategory: ${topic.category || 'Family'}\nMost relevant page to link to: ${topic.related_page || '/shop/naikurana'}\nLength: about ${words} words in the body.\nStructure: start with the direct answer, then explain, then practical tips, then a short "Where Naikurana fits" section (gentle, one paragraph, link to /shop/naikurana), then a one-line note to speak with a doctor if they take medicines.`;
+  const user = `Write one article.\nTopic: ${topic.topic}\nMain keyword: ${topic.keyword || topic.topic}\nCategory: ${topic.category || 'Family'}\nMost relevant page to link to: ${topic.related_page || '/shop/naikurana'}\nLength: about ${words} words in the body.
+Structure (built for Google, Google AI Overviews, ChatGPT, Gemini and Perplexity answers):
+1. The quick answer: 40-60 words that answer the main question directly, naming Naikurana (Mucuna pruriens, velvet bean, kapikachu) where it fits.
+2. A short "Key facts" table (2 columns) with plain facts only.
+3. 3-5 sections whose ## headings are the real questions people ask, each opening with a one-sentence answer, then detail.
+4. Practical tips as a numbered or bulleted list.
+5. A short "What we don't claim" note (one or two sentences).
+6. A gentle "Where Naikurana fits" paragraph linking to /shop/naikurana, and a link to /consult for a private doctor call.
+7. A one-line note to speak with a doctor if they take prescribed tablets, have a health condition, or are pregnant or breastfeeding.
+Mention Kerala or Malayalam context where it is natural. Write the main keyword in the first 100 words and in one ## heading. Use the exact page paths given for internal links.`;
   const req = {
     model, max_tokens: 16000,
     thinking: { type: 'adaptive' as const },
@@ -100,10 +116,12 @@ export async function saveDraft(t: { id?: string; topic: string; keyword?: strin
   const body = `**Quick answer:** ${out.quick_answer}\n\n${out.body_md}`;
   const clean = !comp.blocked.length;
   const autoAt = st.ai_blog.auto_publish && clean && !comp.review.length ? new Date(Date.now() + 48 * 3600_000) : null;
-  const [a] = await sql<{ id: string }[]>`insert into articles (slug, title, excerpt, category, tags, body_md, faqs, sources, related_page, target_keyword, seo, status, origin, requires_legal_review, publish_at, reviewed_by, updated_by)
-    values (${slug}, ${out.title.slice(0, 140)}, ${out.excerpt.slice(0, 300)}, ${CATEGORIES.includes(t.category || '') ? t.category! : 'Family'}, ${out.tags.slice(0, 5)}, ${body},
+  const category = CATEGORIES.includes(t.category || '') ? t.category! : 'Family';
+  const cover = await pickCover(category);
+  const [a] = await sql<{ id: string }[]>`insert into articles (slug, title, excerpt, category, tags, body_md, faqs, sources, related_page, target_keyword, seo, status, origin, requires_legal_review, publish_at, reviewed_by, updated_by, cover_media_id, share_kit)
+    values (${slug}, ${out.title.slice(0, 140)}, ${out.excerpt.slice(0, 300)}, ${category}, ${out.tags.slice(0, 5)}, ${body},
       ${sql.json(out.faqs.slice(0, 6))}, ${sql.json(out.sources.filter((x) => /^https:\/\//.test(x.url)).slice(0, 8))}, ${t.related_page || null}, ${t.keyword || null},
-      ${sql.json({ title: out.seo_title.slice(0, 70), description: out.seo_description.slice(0, 170) })}, 'in_review', 'ai', ${comp.review.length > 0}, ${autoAt}, ${autoAt ? 'Naikurana editorial (auto, 48h hold)' : null}, ${by}) returning id`;
+      ${sql.json({ title: out.seo_title.slice(0, 70), description: out.seo_description.slice(0, 170) })}, 'in_review', 'ai', ${comp.review.length > 0}, ${autoAt}, ${autoAt ? 'Naikurana editorial (auto, 48h hold)' : null}, ${by}, ${cover}, ${sql.json(out.share_kit || {})}) returning id`;
   return { id: a.id, blocked: comp.blocked.map((b) => b.term), review: comp.review, scheduled: autoAt };
 }
 
@@ -149,4 +167,27 @@ export async function suggestTopics(n = 8) {
   } as never) as any;
   if (msg.stop_reason === 'refusal' || !msg.parsed_output) throw new Error('No suggestions this time. Try again.');
   return (msg.parsed_output as z.infer<typeof TopicsOut>).topics.slice(0, n);
+}
+
+// ───── Cover photos ─────
+// Each category maps to fitting photos in the media library; the least-used one is picked so covers vary.
+const COVER_BY_CATEGORY: Record<string, string[]> = {
+  Men: ['b-men', 'b-gym', 'grower', 'b-testo'], Women: ['b-women', 'family', 'b-family'], Family: ['b-family', 'family', 'cta', 'founders'],
+  Fitness: ['b-gym', 'b-men', 'pods'], Science: ['seeds', 'pods-closeup', 'seeds-processing', 'pods'], Farm: ['farm', 'vines-farm-rows', 'hand-harvest', 'farm-in-bloom', 'canopy', 'rows'],
+  Recipes: ['cta', 'family', 'seeds'],
+};
+export async function pickCover(category: string): Promise<string | null> {
+  const sql = requireDb();
+  const names = COVER_BY_CATEGORY[category] || COVER_BY_CATEGORY.Family;
+  const [m] = await sql<{ id: string }[]>`select m.id from media m where m.filename in ${sql(names)} and m.mime like 'image/%'
+    order by (select count(*) from articles a where a.cover_media_id = m.id), array_position(${names}::text[], m.filename) limit 1`.catch(() => []);
+  return m?.id || null;
+}
+/** Gives every article that has no cover photo a fitting one (runs in the 15-minute cron). */
+export async function autoCoverForArticles() {
+  const sql = requireDb();
+  const rows = await sql<{ id: string; category: string }[]>`select id, category from articles where cover_media_id is null and status <> 'archived' limit 20`;
+  let n = 0;
+  for (const r of rows) { const c = await pickCover(r.category); if (c) { await sql`update articles set cover_media_id = ${c} where id = ${r.id}`; n++; } }
+  return { covered: n };
 }

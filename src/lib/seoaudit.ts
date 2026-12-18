@@ -10,7 +10,7 @@ const linksIn = (t: string) => (t.match(/\]\((\/[^)\s]*)\)/g) || []).map((m) => 
 export async function seoAudit() {
   const sql = requireDb();
   const pages = await sql<any[]>`select id, slug, title, template, seo, blocks from pages where status = 'published'`;
-  const arts = await sql<any[]>`select id, slug, title, excerpt, seo, body_md, target_keyword, cover_media_id, related_page, faqs from articles where status = 'published'`;
+  const arts = await sql<any[]>`select id, slug, title, excerpt, seo, body_md, target_keyword, cover_media_id, related_page, faqs, updated_at, published_at from articles where status = 'published'`;
   const media = await sql<any[]>`select id, filename, alt from media`;
   const issues: Issue[] = [];
   const titles = new Map<string, string[]>(); const descs = new Map<string, string[]>();
@@ -24,7 +24,7 @@ export async function seoAudit() {
     if (t.length > 62) add({ level: 'warn', path, title: p.title, msg: `Search title is ${t.length} characters; Google shows about 60.`, edit });
     if (!d) add({ level: 'bad', path, title: p.title, msg: 'No search description. Write one (120-155 characters) that answers why someone should click.', edit });
     else if (d.length < 90 || d.length > 165) add({ level: 'warn', path, title: p.title, msg: `Search description is ${d.length} characters (best 120-155).`, edit });
-    const dynamic = p.template === 'product' || (p.blocks || []).some((b: any) => ['articles', 'gallery', 'contact_form', 'contact_details', 'compare', 'reviews', 'doctors', 'batches'].includes(b.type));
+    const dynamic = p.template === 'product' || (p.blocks || []).some((b: any) => ['articles', 'gallery', 'video_gallery', 'contact_form', 'contact_details', 'compare', 'reviews', 'doctors', 'batches'].includes(b.type));
     const h1 = p.template === 'product' ? 'product' : (p.blocks || []).find((b: any) => b.type === 'page_hero' || b.type === 'home_hero')?.h1;
     if (!h1) add({ level: 'bad', path, title: p.title, msg: 'No main heading (H1). Add a hero section with a heading.', edit });
     const text = flatten(p.blocks);
@@ -49,6 +49,10 @@ export async function seoAudit() {
     if (links.length < 2) add({ level: 'warn', path, title: a.title, msg: 'Fewer than 2 links to other Naikurana pages. Link to the related benefit page and the shop.', edit });
     for (const l of links) inbound.set(l.split('#')[0], (inbound.get(l.split('#')[0]) || 0) + 1);
     if (!(a.faqs || []).length) add({ level: 'warn', path, title: a.title, msg: 'No FAQs.', edit });
+    if (!/quick answer/i.test((a.body_md || '').slice(0, 400))) add({ level: 'warn', path, title: a.title, msg: 'No “Quick answer” at the top. A 40-60 word direct answer helps Google snippets and AI answers quote you.', edit });
+    if (!links.some((l) => l.startsWith('/shop'))) add({ level: 'warn', path, title: a.title, msg: 'No link to the shop. Each article should lead readers to /shop/naikurana (sales funnel).', edit });
+    const age = (Date.now() - new Date(a.updated_at || a.published_at || Date.now()).getTime()) / 864e5;
+    if (age > 180) add({ level: 'warn', path, title: a.title, msg: `Not updated for ${Math.round(age / 30)} months. Refresh facts, add a new FAQ and re-publish (freshness helps rankings and AI answers).`, edit });
   }
   for (const [t, ps] of titles) if (ps.length > 1) add({ level: 'bad', path: ps.join(', '), title: t, msg: 'Same search title on more than one page. Each page needs its own.', edit: '/admin/pages' });
   for (const [d, ps] of descs) if (ps.length > 1) add({ level: 'warn', path: ps.join(', '), title: d.slice(0, 60), msg: 'Same search description on more than one page.', edit: '/admin/pages' });

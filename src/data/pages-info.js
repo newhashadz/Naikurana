@@ -205,10 +205,10 @@ export const INFO_PAGES = [
       { type: 'page_hero', eyebrow: 'Ask a doctor · ₹100', h1: 'Talk to Our Ayurvedic Doctor Before You Start', intro: 'A private call with a qualified BAMS doctor from the JJ Herbals team. Ask how to take Naikurana, whether it suits you, and how your family can take it.', image: 'founders', primary: L('Book a consultation · ₹100', '/consult/book'), secondary: wa('DOC') },
       { type: 'callout', style: 'info', title: 'Your ₹100 comes back', text: 'After your call, you get a ₹100 coupon for your first Naikurana order, valid for 30 days.' },
       { type: 'steps', heading: 'How it works', items: [
-        { title: 'Choose a time', text: 'Pick a doctor and a time that suits you.' }, { title: 'Pay ₹100', text: 'Securely by UPI, card or net banking.' },
+        { title: 'Choose a time', text: 'Pick a day, then morning, afternoon or evening.' }, { title: 'Pay ₹100', text: 'Securely by UPI, card or net banking.' },
         { title: 'Get confirmation', text: 'On WhatsApp and email, with the doctor and time.' }, { title: 'The doctor calls you', text: 'On phone, WhatsApp or video.' },
         { title: 'Receive a short note', text: 'A written note of the advice, and your ₹100 coupon.' } ] },
-      { type: 'doctors', heading: 'Meet our doctors', sub: 'Qualified BAMS doctors. Names and registration numbers are shown once each doctor has confirmed.' },
+      { type: 'doctors', heading: 'Meet our doctors', sub: 'Qualified BAMS doctors from the JJ Herbals team. Choose a day and morning, afternoon or evening, and the doctor calls you.' },
       { type: 'list', heading: 'What you can ask', style: 'tiles', tint: true, items: [
         { text: 'How should I take Naikurana with my daily routine?' }, { text: 'Can my wife, parents or children take it too? How much?' },
         { text: "I'm planning a family. How should we take it, and what should we eat?" }, { text: "I'm under a doctor's care for a long-term condition. Can I add Naikurana?" },
@@ -258,6 +258,7 @@ export const INFO_PAGES = [
     seo: { title: 'Naikurana Farm Gallery: Photos From Kannur', keyword: 'naikurana plant photos', description: 'Photos of our Naikurana farm in Kannur, Kerala: the vines, pods, seeds, harvest and processing, and the family behind it.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Gallery', h1: 'Naikurana Farm and Process Gallery', intro: 'The vines, the pods, the seeds and the people, all from our farm in Kannur.' },
+      { type: 'video_gallery', heading: 'Videos', sub: 'From our YouTube channel, Reels and Shorts.', collections: 'gallery,farm,doctors,recipes,reviews' },
       { type: 'video', heading: 'Pods on the vine', file: '/img/pods-sway.mp4', poster: 'pods-sway-poster', title: 'Naikurana pods swaying on the vine', transcript: 'Naikurana pods hanging in bunches from the vine at our farm in Kannur, moving gently in the breeze.' },
       { type: 'gallery', heading: 'Photos', collections: 'farm,founders,process,product-box,team' },
       { type: 'cta_band', heading: 'From this farm to your cup', primary: shop },

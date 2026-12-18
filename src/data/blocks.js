@@ -59,6 +59,7 @@ export const BLOCKS = {
   contact_details: { label: 'Contact details + map', fields: [['heading', 'text'], ['map', 'bool']] },
   lead_magnet: { label: 'Lead magnet (free guide)', fields: [['heading', 'text'], ['text', 'md'], ['button', 'text']] },
   gallery: { label: 'Photo gallery (media library)', fields: [['heading', 'text'], ['collections', 'text']] },
+  video_gallery: { label: 'Video gallery (YouTube, Shorts, Reels links from Admin → Videos)', fields: [['heading', 'text'], ['sub', 'text'], ['collections', 'text'], ['count', 'text']] },
   articles: { label: 'Latest articles', fields: [['heading', 'text'], ['count', 'text'], ['category', 'text']] },
   doctors: { label: 'Doctors list', fields: [['heading', 'text'], ['sub', 'text']] },
   batches: { label: 'Lab results table (batches)', fields: [['heading', 'text'], ['sub', 'text']] },

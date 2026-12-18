@@ -1,4 +1,5 @@
 ---
+import { listVideos, videoLd } from '../lib/videos';
 import Site from '../layouts/Site.astro';
 import Block from './Block.astro';
 import ProductTop from './ProductTop.astro';
@@ -25,6 +26,8 @@ const ld: unknown[] = [webPageLd(page, url)];
 if (!isHome) ld.push(breadcrumbLd(crumbs));
 const fq = faqLd(page.blocks as any); if (fq) ld.push(fq);
 const ht = howToLd(page); if (ht) ld.push(ht);
+const vg = (page.blocks as any[]).find((b) => b.type === 'video_gallery');
+if (vg) ld.push(...videoLd(await listVideos(String(vg.collections || '').split(',').map((x: string) => x.trim()).filter(Boolean), 20), siteUrl()));
 if (catalog) ld.push(productLd(catalog.product, catalog.variants, rating));
 const ogRef = page.seo?.og_image || firstHero?.image || (isHome ? 'box' : null);
 const og = ogRef ? await img(ogRef) : null;

@@ -96,3 +96,12 @@ Every site photo and video carries the Naikurana logo at 40% in the bottom-right
   `node scripts/watermark-images.mjs` to write the marked copy to `public/img`.
 - Admin uploads (Media library) are marked automatically; untick the box for lab reports or certificates.
 - The mark uses `public/img/logo-white-300.webp` (embedded in `src/lib/watermark-logo.mjs`); regenerate that file when the final SVG logo arrives.
+
+## December 2026 upgrade
+
+- **Two-step sign-in:** each staff user can link up to 5 authenticator apps (My account). The authenticator that was already set up is kept as "Main authenticator". "Trust this device for 30 days" skips the code on a known browser; "Sign out everywhere" and password changes forget trusted devices. Owners can reset a user's two-step sign-in in Users and roles (lost phone).
+- **Doctor calls:** customers pick a day and Morning, Afternoon or Evening (Settings → Doctor calls → periods). Each doctor's availability is a tick grid in Admin → Doctors. The booking holds the first free call slot in that window.
+- **Doctors section:** published doctors show with photo, qualification, focus, languages, registration number (when filled in) and a Book button.
+- **Watermark:** 50% logo near the bottom centre (Settings → Photo watermark: 0.4 to 0.6, bottom-center or bottom-right). Re-mark built-in photos with `node scripts/watermark-images.mjs`.
+- **Videos:** Admin → Videos takes YouTube, Shorts, Instagram Reel and Facebook links (no file stored). The `video_gallery` block shows them; the Gallery page has one. New uploads on the YouTube channel are imported every 6 hours (Settings → Videos). VideoObject structured data is added automatically.
+- **SEO automation:** scheduled articles publish from the cron; AI drafts get a cover photo and a share kit (WhatsApp EN/ML, Instagram, Facebook, Shorts script); 26 planned topics wait in the AI writer as suggestions; `/llms-full.txt` and AI crawler rules in robots.txt; SEO health adds a sales funnel by source and new article checks; Admin → SEO monthly plan holds the routine.

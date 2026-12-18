@@ -8,6 +8,12 @@ import { purge } from '../../../../lib/cache';
 import { check } from '../../../../lib/compliance';
 import { hashPassword, passwordProblem, revokeAllSessions } from '../../../../lib/auth';
 import { clearRedirectCache } from '../../../../middleware';
+import { getSettings } from '../../../../lib/settings';
+import { periodsOf } from '../../../../lib/consult';
+const WEEK = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
+const PERIODS = periodsOf((await getSettings()).consult as any);
+const tmin = (x: string) => { const [h, m] = x.split(':').map(Number); return h * 60 + (m || 0); };
+const hasPeriod = (wh: any, d: string, p: { from: string; to: string }) => (wh?.[d] || []).some(([a, b]: [string, string]) => tmin(a) < tmin(p.to) && tmin(b) > tmin(p.from));
 
 const ent = String(Astro.params.entity);
 const e = ENTITIES[ent];
@@ -50,6 +56,7 @@ if (fd) {
       case 'datetime': v = fromIST(v); break;
       case 'date': v = v || null; break;
       case 'tags': v = v.split(',').map((x: string) => x.trim()).filter(Boolean); break;
+      case 'hours': v = Object.fromEntries(WEEK.map(([d]) => [d, PERIODS.filter((p) => fd.get(`wh_${d}_${p.key}`) === 'on').map((p) => [p.from, p.to])]).filter(([, r]) => (r as any[]).length)); break;
       case 'json': try { v = v ? JSON.parse(v) : {}; } catch { err = `${fl.label} is not valid JSON.`; } break;
       case 'password': if (!v) continue; { const p = passwordProblem(v); if (p) err = p; } v = await hashPassword(v); data.must_change_password = true; break;
       default: if (v === '' && !fl.required) v = null;
@@ -58,6 +65,7 @@ if (fd) {
     data[fl.name] = v;
   }
   // entity rules
+  const resetMfa = ent === 'staff' && !isNew && data.reset_mfa === true; delete data.reset_mfa;
   if (ent === 'coupons' && !err) {
     if (!/^[A-Z0-9-]{3,32}$/.test(data.code ?? row?.code)) err = 'Code: 3 to 32 capital letters, numbers or dashes.';
     if (data.kind === 'percent' && !(data.value >= 1 && data.value <= 90)) err = 'Percent must be between 1 and 90.';
@@ -89,12 +97,17 @@ if (fd) {
     if (['nudges', 'products', 'pages'].includes(e.table)) await sql`update ${sql(e.table)} set updated_at = now() where ${sql(key)} = ${newKey}`.catch(() => {});
     const safe = { ...data }; delete safe.password_hash;
     await audit(me, isNew ? 'create' : 'update', ent, String(newKey), row ? Object.fromEntries(Object.keys(safe).map((k) => [k, row[k]])) : undefined, safe, ip(Astro));
-    if (ent === 'staff' && !isNew && (data.password_hash || data.active === false || data.role !== row.role)) await revokeAllSessions(row.id);
+    if (ent === 'staff' && !isNew && (data.password_hash || data.active === false || data.role !== row.role || resetMfa)) await revokeAllSessions(row.id);
+    if (resetMfa) {
+      await sql`delete from staff_mfa_devices where user_id = ${row.id}`;
+      await sql`update staff_users set mfa_enabled = false, mfa_secret = null where id = ${row.id}`;
+      await audit(me, 'mfa_reset', 'staff', row.id, undefined, undefined, ip(Astro));
+    }
     if (e.purge) purge(e.purge).catch(() => {}); if (ent === 'redirects') clearRedirectCache();
     return done(Astro, `${base}/${encodeURIComponent(String(newKey))}`, 'Saved.');
   } catch (x) {
     const m = (x as Error).message;
-    return done(Astro, `${base}/${encodeURIComponent(id)}`, /duplicate|unique/.test(m) ? 'That already exists.' : /doctors_check|check constraint/.test(m) ? 'This cannot be saved: check the rules above (for doctors: Published needs consent on file and a registration number).' : 'Could not save: ' + m.slice(0, 160), 'err');
+    return done(Astro, `${base}/${encodeURIComponent(id)}`, /duplicate|unique/.test(m) ? 'That already exists.' : /check constraint/.test(m) ? 'This cannot be saved: one of the values is not allowed.' : 'Could not save: ' + m.slice(0, 160), 'err');
   }
 }
 const val = (fl: Field) => {
@@ -119,6 +132,7 @@ const val = (fl: Field) => {
      {fl.type === 'readonly' || (fl.createOnly && !isNew) ? <p id={`f-${fl.name}`} style="margin:0;white-space:pre-wrap">{typeof row?.[fl.name] === 'boolean' ? (row[fl.name] ? 'Yes' : 'No') : String(row?.[fl.name] ?? '–')}</p>
      : fl.type === 'textarea' || fl.type === 'json' ? <textarea id={`f-${fl.name}`} name={fl.name} required={fl.required} maxlength={fl.max}>{val(fl)}</textarea>
      : fl.type === 'select' ? <select id={`f-${fl.name}`} name={fl.name}>{fl.options!.map((o) => <option selected={String(val(fl)) === o}>{o}</option>)}</select>
+     : fl.type === 'hours' ? <div class="tw"><table class="t" id={`f-${fl.name}`}><thead><tr><th></th>{PERIODS.map((p) => <th>{p.label}<br /><small class="muted">{p.from}–{p.to}</small></th>)}</tr></thead><tbody>{WEEK.map(([d, l]) => <tr><td><b>{l}</b></td>{PERIODS.map((p) => <td><input type="checkbox" name={`wh_${d}_${p.key}`} aria-label={`${l} ${p.label}`} checked={hasPeriod(row?.weekly_hours, d, p)} /></td>)}</tr>)}</tbody></table></div>
      : fl.type === 'image' ? <div class="imgpick"><img src="" alt="" data-preview /><input id={`f-${fl.name}`} name={fl.name} value={val(fl)} /><button type="button" class="btn ghost sm" data-pick={`f-${fl.name}`}>Choose</button></div>
      : <input id={`f-${fl.name}`} name={fl.name} type={fl.type === 'number' || fl.type === 'money' ? 'text' : fl.type === 'datetime' ? 'datetime-local' : fl.type === 'date' ? 'date' : fl.type === 'password' ? 'password' : 'text'} inputmode={fl.type === 'number' || fl.type === 'money' ? 'decimal' : undefined} value={val(fl)} required={fl.required && fl.type !== 'password'} maxlength={fl.max} autocomplete={fl.type === 'password' ? 'new-password' : 'off'} />}
      {fl.help && <small>{fl.help}</small>}</div>

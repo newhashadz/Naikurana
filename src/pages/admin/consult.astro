@@ -4,6 +4,7 @@ import { guard, has, postForm, f, done, actor, ip } from '../../lib/admin';
 import { requireDb } from '../../lib/db';
 import { audit } from '../../lib/audit';
 import { rupees, fmtDateTime } from '../../lib/util';
+import { periodOf } from '../../lib/consult';
 const s = guard(Astro, ['consult.manage', 'consult.own']); if (s instanceof Response) return s;
 const sql = requireDb();
 const all = has(s, 'consult.manage');
@@ -27,14 +28,15 @@ const rows = await sql<any[]>`select c.*, d.name doctor from consultations c joi
   where c.status in ('confirmed','completed','no_show','cancelled') and ${mine ? sql`c.doctor_id = ${mine}` : sql`true`}
   and ${view === 'upcoming' ? sql`c.slot_start >= now() - interval '2 hours' and c.status = 'confirmed'` : sql`(c.slot_start < now() - interval '2 hours' or c.status <> 'confirmed')`}
   order by c.slot_start ${view === 'upcoming' ? sql`asc` : sql`desc`} limit 200`;
+const PER = (c: any) => { const p = c.period ? { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' }[c.period as string] : periodOf(c.slot_start)?.label; return p ? ` · ${p}` : ''; };
 const MODE: Record<string, string> = { phone: 'Phone call', video: 'Video call', whatsapp: 'WhatsApp call' };
 ---
 <Admin title="Consultations">
  <div class="filters"><a class:list={['btn sm', view !== 'upcoming' && 'ghost']} href="?v=upcoming">Upcoming</a><a class:list={['btn sm', view !== 'past' && 'ghost']} href="?v=past">Past</a></div>
  {rows.length === 0 && <p class="muted">No bookings here yet.</p>}
- {rows.map((c) => <details class="card" style="padding:14px 18px"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>{fmtDateTime(c.slot_start)}</b> · {c.name} · {MODE[c.mode]}{all && ` · ${c.doctor}`}</span><span class="pill">{c.status.replace('_', ' ')}</span></summary>
+ {rows.map((c) => <details class="card" style="padding:14px 18px"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span><b>{fmtDateTime(c.slot_start)}</b>{PER(c)} · {c.name} · {MODE[c.mode]}{all && ` · ${c.doctor}`}</span><span class="pill">{c.status.replace('_', ' ')}</span></summary>
   <div style="margin-top:10px"><p><b>Phone:</b> <a href={`tel:${c.phone}`}>{c.phone}</a>{c.email && <> · {c.email}</>} · Booking {c.booking_no} · Fee {rupees(c.fee_paise)}{c.credit_coupon && ` · credit code ${c.credit_coupon}`}</p>
-  <p><b>What they want to talk about:</b> {c.topic}</p>
+  <p class="muted">The customer chose a part of the day; the time shown is the call slot held for you. Message them on WhatsApp to confirm the exact time.</p><p><b>What they want to talk about:</b> {c.topic}</p>
   <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="id" value={c.id} />
    <div class="fld"><label>Private notes (only staff see these)</label><textarea name="notes" rows="3">{c.doctor_notes || ''}</textarea></div>
    <div class="acts"><select name="status" style="width:auto"><option value="">Keep status</option>{c.status === 'confirmed' && <><option value="completed">Completed</option><option value="no_show">Did not answer</option><option value="cancelled">Cancelled</option></>}{c.status === 'no_show' && <option value="completed">Completed</option>}</select><button class="btn sm">Save</button></div>
