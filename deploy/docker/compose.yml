@@ -1,0 +1,78 @@
+# Naikurana website. Traefik (already on this server) serves it on 443 with Let's Encrypt.
+# The app listens on 4321 inside its own Docker network only: no host port is published.
+# Builds itself from GitHub main (read-only deploy key) and re-checks main every 2 minutes.
+# Deployed through Hostinger hPanel > VPS > Docker Manager as project "naikurana". Settings (.env):
+# DOMAIN, SITE_URL, DB_USER, DB_PASSWORD, DB_REGION, ADMIN_EMAIL, RAZORPAY_* , ANTHROPIC_API_KEY.
+name: naikurana
+services:
+  app:
+    image: node:22-bookworm
+    container_name: naikurana-app
+    restart: unless-stopped
+    working_dir: /data
+    environment:
+      NK_ENV: production
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "4321"
+      SITE_URL: ${SITE_URL}
+      ALLOW_INDEXING: "1"
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_REGION: ${DB_REGION}
+      OWNER_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      RAZORPAY_MODE: ${RAZORPAY_MODE:-live}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - naikurana_data:/data
+    entrypoint: ["/bin/bash", "-c"]
+    # Bootstrap: make a read-only GitHub deploy key (printed in the log as DEPLOY_KEY), wait until it
+    # is added to the repo, then run deploy/docker/boot.sh from main.
+    command:
+      - |
+        mkdir -p /data/key && chmod 700 /data/key
+        test -f /data/key/id_ed25519 || ssh-keygen -q -t ed25519 -N "" -C naikurana-vps -f /data/key/id_ed25519
+        echo "DEPLOY_KEY $$(cat /data/key/id_ed25519.pub)"
+        export GIT_SSH_COMMAND="ssh -i /data/key/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+        until test -f /data/boot/deploy/docker/boot.sh; do
+          test -d /data/boot/.git && git -C /data/boot pull -q || git clone -q git@github.com:newhashadz/naikurana.git /data/boot || echo "waiting for the GitHub deploy key"
+          test -f /data/boot/deploy/docker/boot.sh || sleep 60
+        done
+        git -C /data/boot pull -q || true
+        exec bash /data/boot/deploy/docker/boot.sh
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:4321/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20m
+    mem_limit: 3g
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.naikurana.rule=Host(`${DOMAIN}`) || Host(`www.${DOMAIN}`)
+      - traefik.http.routers.naikurana.entrypoints=websecure
+      - traefik.http.routers.naikurana.tls=true
+      - traefik.http.routers.naikurana.tls.certresolver=letsencrypt
+      - traefik.http.routers.naikurana.middlewares=nk-www,nk-clean,nk-rate,nk-body,nk-gzip
+      - traefik.http.middlewares.nk-www.redirectregex.regex=^https?://www\.(.+)
+      - traefik.http.middlewares.nk-www.redirectregex.replacement=https://$${1}
+      - traefik.http.middlewares.nk-www.redirectregex.permanent=true
+      - traefik.http.middlewares.nk-clean.headers.customrequestheaders.X-Nf-Client-Connection-Ip=
+      - traefik.http.middlewares.nk-clean.headers.customresponseheaders.Server=
+      - traefik.http.middlewares.nk-rate.ratelimit.average=40
+      - traefik.http.middlewares.nk-rate.ratelimit.burst=120
+      - traefik.http.middlewares.nk-body.buffering.maxRequestBodyBytes=12582912
+      - traefik.http.middlewares.nk-gzip.compress=true
+      - traefik.http.services.naikurana.loadbalancer.server.port=4321
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  naikurana_data:
