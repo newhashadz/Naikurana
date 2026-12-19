@@ -18,7 +18,7 @@
     const btn = $('#bb'); btn.disabled = true;
     const r = await fetch('/api/consult/book', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ day: sl.value.split('|')[0], period: sl.value.split('|')[1], mode: f.querySelector('input[name=mode]:checked').value, name: f.name.value, phone: f.phone.value, email: f.email.value, topic: f.topic.value, consent: true }) });
     const o = await r.json(); if (!r.ok) { btn.disabled = false; return err(o.message); }
-    window.nkEv && nkEv('consult_book');
+    window.nkEv && nkEv('consult_book', { value: o.amount / 100 });
     const done = async (resp) => { const v = await fetch('/api/consult/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ booking_no: o.booking_no, token: o.token, ...resp }) }); const j = await v.json(); if (v.ok) location.href = j.redirect; else { btn.disabled = false; err(j.message); } };
     if (o.key === 'rzp_test_mock') { const pid = `pay_mock_${o.rzp_order_id}_${o.amount}`; const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('mock_secret_for_local_tests'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); const sg = [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(o.rzp_order_id + '|' + pid)))].map((b) => b.toString(16).padStart(2, '0')).join(''); return done({ razorpay_payment_id: pid, razorpay_order_id: o.rzp_order_id, razorpay_signature: sg }); }
     await load();

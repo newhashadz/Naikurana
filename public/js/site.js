@@ -22,12 +22,42 @@
   let sid = sessionStorage.getItem('nk_sid'); if (!sid) { sid = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('nk_sid', sid); }
   const utm = new URLSearchParams(location.search); ['utm_source', 'utm_medium', 'utm_campaign', 'src'].forEach((k) => utm.get(k) && sessionStorage.setItem('nk_' + k, utm.get(k)));
   const ev = (name, data = {}) => { try { const body = JSON.stringify({ name, path: location.pathname, sid, ref: document.referrer.slice(0, 200), src: sessionStorage.getItem('nk_utm_source') || sessionStorage.getItem('nk_src') || '', data }); navigator.sendBeacon ? navigator.sendBeacon('/api/events', new Blob([body], { type: 'application/json' })) : fetch('/api/events', { method: 'POST', body, headers: { 'content-type': 'application/json' }, keepalive: true }); } catch {} };
-  // Mirror the key moments to GA4 and Meta Pixel when an admin has switched them on.
-  const MIRROR = { add_to_cart: ['add_to_cart', 'AddToCart'], begin_checkout: ['begin_checkout', 'InitiateCheckout'], lead: ['generate_lead', 'Lead'], contact_submit: ['generate_lead', 'Contact'], wa_click: ['whatsapp_click', 'Contact'], consult_book: ['consult_book', 'Schedule'] };
-  const evAll = (name, data = {}) => { ev(name, data); const m = MIRROR[name]; if (!m) return; try { window.gtag && gtag('event', m[0], data); window.fbq && fbq('track', m[1]); window.clarity && clarity('event', name); } catch {} };
+  // Conversions. Each one is pushed to the Tag Manager dataLayer under its own event name, so every
+  // goal has its own trigger in GTM. When GTM is on, GA4 conversion events come from GTM tags (not gtag
+  // here) so nothing is counted twice. Meta Pixel and Clarity get them directly.
+  const CONV = {
+    wa_click: ['whatsapp_click', 'Contact'], phone_click: ['phone_click', 'Contact'], email_click: ['email_click', 'Contact'],
+    lead: ['generate_lead', 'Lead'], contact_submit: ['contact_form_submit', 'Contact'], nudge_click: ['popup_click', null],
+    add_to_cart: ['add_to_cart', 'AddToCart'], buy_now: ['buy_now_click', 'InitiateCheckout'], begin_checkout: ['begin_checkout', 'InitiateCheckout'],
+    consult_book: ['consult_booking', 'Schedule'], purchase: ['purchase', 'Purchase'],
+  };
+  window.dataLayer = window.dataLayer || [];
+  const evAll = (name, data = {}) => {
+    ev(name, data); const m = CONV[name]; if (!m) return;
+    const p = { nk_conversion: name, nk_page: location.pathname };
+    if (data.value != null) { p.value = +data.value; p.currency = 'INR'; }
+    if (data.order) p.transaction_id = String(data.order);
+    if (data.sku) p.item_id = String(data.sku);
+    if (data.kind) p.lead_source = String(data.kind);
+    if (data.href) p.link_url = String(data.href).slice(0, 200);
+    try {
+      if (name === 'purchase') window.dataLayer.push({ ecommerce: null });
+      window.dataLayer.push({ event: m[0], ...p, ...(name === 'purchase' ? { ecommerce: { transaction_id: p.transaction_id, value: p.value, currency: 'INR' } } : {}) });
+      if (!window.nkGtm && window.gtag) gtag('event', m[0], p);
+      if (window.fbq && m[1]) fbq('track', m[1], p.value != null ? { value: p.value, currency: 'INR' } : {});
+      if (window.clarity) clarity('event', m[0]);
+    } catch {}
+  };
   window.nkEv = evAll;
   if (!/^\/(admin|api)/.test(location.pathname)) ev('page_view');
-  document.addEventListener('click', (e) => { const a = e.target.closest('[data-ev]'); if (a) evAll(a.dataset.ev, { href: a.getAttribute('href') || '' }); });
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-ev]:not(form)'); if (a) return evAll(a.dataset.ev, { href: a.getAttribute('href') || '' });
+    const l = e.target.closest('a[href]'); if (!l) return; const h = l.getAttribute('href') || '';
+    if (/^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(h)) evAll('wa_click', { href: h });
+    else if (h.startsWith('tel:')) evAll('phone_click', { href: h });
+    else if (h.startsWith('mailto:')) evAll('email_click', { href: h });
+    else if (l.hasAttribute('data-buynow')) evAll('buy_now', { href: h });
+  });
 
   /* ---------- announcement rotation ---------- */
   const an = $$('.ann a'); let ai = 0;
@@ -87,7 +117,7 @@
     try { const data = Object.fromEntries(new FormData(f)); data.path = location.pathname; data.sid = sid;
       const r = await fetch(f.action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }); const j = await r.json().catch(() => ({}));
       out.className = 'msg ' + (r.ok ? 'ok' : 'err'); out.textContent = j.message || (r.ok ? 'Thank you.' : 'Something went wrong. Please try again or WhatsApp us.');
-      if (r.ok && f.dataset.ajax === 'reset') f.reset(); if (r.ok && f.dataset.ev) ev(f.dataset.ev);
+      if (r.ok && f.dataset.ajax === 'reset') f.reset(); if (r.ok && f.dataset.ev) evAll(f.dataset.ev);
     } catch { out.className = 'msg err'; out.textContent = 'Could not send. Please check your connection.'; }
     if (btn) btn.disabled = false;
   }));
