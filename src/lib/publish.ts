@@ -45,3 +45,24 @@ export async function indexNowSync() {
   await saveSetting('seo_sync' as never, { ...((st as any).seo_sync || {}), indexnow_at: new Date().toISOString(), last_count: changed.length, last_result: r }, 'Scheduler');
   return { sent: changed.length, r };
 }
+
+/** Weekly (from the scheduler): checks every live backlink still links to naikurana.com; marks lost ones. */
+export async function checkBacklinks() {
+  if (!isProd()) return { skipped: 'not production' };
+  const st = await getSettings();
+  const last = Date.parse(String((st as any).seo_sync?.backlinks_at || '')) || 0;
+  if (Date.now() - last < 6.5 * 864e5) return { skipped: 'checked this week' };
+  const { requireDb } = await import('./db');
+  const sql = requireDb();
+  const rows = await sql<{ id: string; live_url: string }[]>`select id, live_url from backlinks where status = 'live' and live_url like 'https://%' limit 100`;
+  let lost = 0;
+  for (const r of rows) {
+    let ok = false;
+    try { const res = await fetch(r.live_url, { signal: AbortSignal.timeout(12_000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; NaikuranaLinkCheck/1.0)' } }); ok = res.ok && (await res.text()).toLowerCase().includes('naikurana.com'); } catch { ok = false; }
+    await sql`update backlinks set checked_at = now(), status = ${ok ? 'live' : 'lost'}, updated_at = now() where id = ${r.id}`;
+    if (!ok) lost++;
+  }
+  const fresh = await getSettings();
+  await saveSetting('seo_sync', { ...(fresh as any).seo_sync, backlinks_at: new Date().toISOString() } as never, 'Scheduler');
+  return { checked: rows.length, lost };
+}
