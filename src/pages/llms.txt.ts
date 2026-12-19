@@ -20,6 +20,7 @@ Key facts:
 - Contact: WhatsApp ${s.site.phone_display}, ${s.site.email}.
 
 Full text of every public page and article: ${base}/llms-full.txt
+Product feeds: ${base}/feeds/chatgpt-products.jsonl (JSON Lines) and ${base}/feeds/google-merchant.xml (Google Merchant). Articles feed: ${base}/learn/rss.xml
 
 ## Main pages
 ${pages.map((p) => `- [${p.seo?.title || p.slug}](${base}/${p.slug}): ${p.seo?.description || ''}`).join('\n')}

@@ -2,7 +2,7 @@
 import { requireDb } from './db';
 import { getSettings } from './settings';
 import { check } from './compliance';
-import { afterPublish, pagePath } from './publish';
+import { afterPublish, pagePath, indexNowSync } from './publish';
 import { kickAiQueue } from './jobs';
 import { audit } from './audit';
 import { importYoutubeFeed } from './videos';
@@ -51,7 +51,9 @@ export async function runCron() {
   try { out.videos = await importYoutubeFeed(); } catch (e) { out.videos = (e as Error).message; }
   // 5. Articles without a cover photo get one from the media library (better for Google Discover and sharing)
   try { out.covers = await autoCoverForArticles(); } catch (e) { out.covers = (e as Error).message; }
-  // 6. AI writer (respects the weekly limit)
+  // 6. Tell Bing / ChatGPT search (IndexNow) about every changed URL, once a day
+  try { out.indexnow = await indexNowSync(); } catch (e) { out.indexnow = (e as Error).message; }
+  // 7. AI writer (respects the weekly limit)
   if (st.ai_blog.enabled) { try { await kickAiQueue({ max: 1 }); out.ai = 'started'; } catch (e) { out.ai = (e as Error).message; } }
   return out;
 }

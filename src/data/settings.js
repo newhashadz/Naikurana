@@ -144,5 +144,7 @@ export const DEFAULT_SETTINGS = {
     auto_show: false,      // false = imported videos wait for "Show on site" in Admin → Videos
     import_collection: 'gallery',
   },
+  // Written by the scheduler: when every changed URL was last sent to IndexNow (Bing, ChatGPT search, Yandex...).
+  seo_sync: { indexnow_at: '' },
   merchant: { brand: 'Naikurana', google_category: 'Health & Beauty > Health Care > Fitness & Nutrition > Vitamins & Supplements' },
 };

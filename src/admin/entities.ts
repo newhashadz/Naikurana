@@ -9,6 +9,32 @@ export interface Entity {
 }
 
 export const ENTITIES: Record<string, Entity> = {
+  seo_keywords: {
+    table: 'seo_keywords', title: 'Keyword plan', singular: 'keyword', perm: 'seo.edit', order: "priority, coalesce(demand,0) desc, keyword", canCreate: true, canDelete: true, search: ['keyword', 'cluster', 'target_url', 'notes'],
+    filters: [{ name: 'priority', options: ['P1', 'P2', 'P3'] }, { name: 'status', options: ['planned', 'queued', 'written', 'ranking', 'parked'] }, { name: 'cluster', options: ['Brand', 'Botanical', 'Ashwagandha', 'Men', 'Women', 'Energy', 'Fitness', 'Science', 'Safety', 'Use', 'Farm', 'Gift', 'Lifestyle'] }],
+    help: 'Every search phrase we want to be found for, the page that should rank, and its demand. The scheduled SEO run updates Google position, clicks and impressions from Search Console every week, and writes an article for planned keywords that have no page yet. Demand figures come from Bing Webmaster Tools (India) until a Google Ads Keyword Planner account is connected; Google demand is many times higher.',
+    columns: [['keyword', 'Keyword'], ['cluster', 'Group'], ['demand', 'Demand/mo'], ['target_url', 'Page'], ['priority', 'Priority'], ['status', 'Status'], ['position', 'Google pos.'], ['impressions_28d', 'Impr. 28d']],
+    fields: [{ name: 'keyword', label: 'Keyword', type: 'text', required: true }, { name: 'cluster', label: 'Group', type: 'text' },
+      { name: 'intent', label: 'Search intent', type: 'select', options: ['informational', 'commercial', 'transactional', 'navigational'] },
+      { name: 'demand', label: 'Monthly searches', type: 'number' }, { name: 'demand_source', label: 'Demand source', type: 'text' },
+      { name: 'target_url', label: 'Page that should rank', type: 'text', help: 'A path like /benefits/testosterone or /learn/article-slug. This page is also used for automatic internal links: the first mention of the keyword in any article links here.' },
+      { name: 'priority', label: 'Priority', type: 'select', options: ['P1', 'P2', 'P3'] }, { name: 'status', label: 'Status', type: 'select', options: ['planned', 'queued', 'written', 'ranking', 'parked'] },
+      { name: 'compliance', label: 'Wording risk', type: 'select', options: ['low', 'medium', 'high'], help: 'high = health-condition topic. Information and safety only, never a claim.' },
+      { name: 'position', label: 'Google position (latest)', type: 'readonly' }, { name: 'clicks_28d', label: 'Clicks, last 28 days', type: 'readonly' }, { name: 'impressions_28d', label: 'Impressions, last 28 days', type: 'readonly' }, { name: 'checked_at', label: 'Last checked', type: 'readonly' },
+      { name: 'notes', label: 'Notes', type: 'textarea' }],
+  },
+  backlinks: {
+    table: 'backlinks', title: 'Backlinks', singular: 'backlink', perm: 'seo.edit', order: "case status when 'in_progress' then 0 when 'todo' then 1 when 'submitted' then 2 when 'live' then 3 else 4 end, coalesce(authority,0) desc", canCreate: true, canDelete: true, search: ['site', 'notes', 'live_url'],
+    filters: [{ name: 'status', options: ['todo', 'in_progress', 'submitted', 'live', 'rejected', 'lost', 'skip'] }, { name: 'kind', options: ['directory', 'citation', 'profile', 'guest_post', 'pr', 'forum', 'video', 'partner', 'marketplace', 'other'] }],
+    help: 'Every outside website that links (or should link) to naikurana.com: business listings, marketplaces, social profiles, guest articles and press. Only real, earned links: no paid link packages or automated spam, which Google penalises. The scheduled SEO run checks live links every week and marks any that disappear as lost.',
+    columns: [['site', 'Site'], ['kind', 'Type'], ['authority', 'Strength'], ['owner', 'Who'], ['status', 'Status'], ['live_url', 'Live link'], ['checked_at', 'Checked']],
+    fields: [{ name: 'site', label: 'Site', type: 'text', required: true }, { name: 'url', label: 'Where to submit / pitch', type: 'text' },
+      { name: 'kind', label: 'Type', type: 'select', options: ['directory', 'citation', 'profile', 'guest_post', 'pr', 'forum', 'video', 'partner', 'marketplace', 'other'] },
+      { name: 'authority', label: 'Site strength 0-100 (estimate)', type: 'number' }, { name: 'dofollow', label: 'Passes ranking value (dofollow)', type: 'bool' }, { name: 'cost', label: 'Cost', type: 'text' },
+      { name: 'status', label: 'Status', type: 'select', options: ['todo', 'in_progress', 'submitted', 'live', 'rejected', 'lost', 'skip'] },
+      { name: 'our_url', label: 'Our page it should link to', type: 'text' }, { name: 'anchor', label: 'Link text', type: 'text' }, { name: 'live_url', label: 'Live link (their page)', type: 'text' },
+      { name: 'owner', label: 'Who does it', type: 'text' }, { name: 'checked_at', label: 'Last checked', type: 'readonly' }, { name: 'notes', label: 'Notes', type: 'textarea' }],
+  },
   coupons: {
     table: 'coupons', title: 'Coupons', singular: 'coupon', perm: 'coupons.edit', order: 'created_at desc', canCreate: true, canDelete: false, search: ['code', 'description'],
     help: 'Promotions are checked on the server at checkout. A coupon can be limited by dates, total uses, uses per phone number, minimum order and packs.',
