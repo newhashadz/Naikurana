@@ -122,6 +122,8 @@ export async function saveDraft(t: { id?: string; topic: string; keyword?: strin
     values (${slug}, ${out.title.slice(0, 140)}, ${out.excerpt.slice(0, 300)}, ${category}, ${out.tags.slice(0, 5)}, ${body},
       ${sql.json(out.faqs.slice(0, 6))}, ${sql.json(out.sources.filter((x) => /^https:\/\//.test(x.url)).slice(0, 8))}, ${t.related_page || null}, ${t.keyword || null},
       ${sql.json({ title: out.seo_title.slice(0, 70), description: out.seo_description.slice(0, 170) })}, 'in_review', 'ai', ${comp.review.length > 0}, ${autoAt}, ${autoAt ? 'Naikurana editorial (auto, 48h hold)' : null}, ${by}, ${cover}, ${sql.json(out.share_kit || {})}) returning id`;
+  if (t.keyword) await sql`update seo_keywords set status = 'written', target_url = ${'/learn/' + slug}, updated_at = now()
+    where lower(keyword) = lower(${t.keyword}) and (target_url is null or target_url like '/learn/%')`.catch(() => {});
   return { id: a.id, blocked: comp.blocked.map((b) => b.term), review: comp.review, scheduled: autoAt };
 }
 

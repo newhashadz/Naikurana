@@ -100,3 +100,18 @@ export async function getAnnouncements() {
     ],
   );
 }
+
+/** Articles most related to `a`: same tags, same category, overlapping keyword words. Newest wins ties. */
+export async function getRelatedArticles(a: Article, n = 3) {
+  const all = (await getArticles({ limit: 80 })).filter((x) => x.slug !== a.slug);
+  const words = (s?: string | null) => new Set(String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3));
+  const mine = words(`${a.target_keyword || ''} ${a.title}`);
+  const tags = new Set((a.tags || []).map((t) => t.toLowerCase()));
+  const score = (x: Article) => {
+    let s = x.category === a.category ? 2 : 0;
+    for (const t of x.tags || []) if (tags.has(t.toLowerCase())) s += 3;
+    for (const w of words(`${x.target_keyword || ''} ${x.title}`)) if (mine.has(w)) s += 1;
+    return s;
+  };
+  return all.map((x, i) => ({ x, s: score(x) - i * 0.01 })).sort((p, q) => q.s - p.s).slice(0, n).map((p) => p.x);
+}

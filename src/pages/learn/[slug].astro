@@ -3,7 +3,8 @@ import Site from '../../layouts/Site.astro';
 import Icon from '../../components/Icon.astro';
 import Img from '../../components/Img.astro';
 import Block from '../../components/Block.astro';
-import { getArticle, getArticles } from '../../lib/content';
+import { getArticle, getRelatedArticles } from '../../lib/content';
+import { autolink, linkRules } from '../../lib/autolink';
 import { img } from '../../lib/media';
 import { md, mdText } from '../../lib/md';
 import { prepare } from '../../lib/site';
@@ -27,8 +28,9 @@ const crumbs: [string, string][] = [['Home', '/'], ['Articles', '/learn'], [a.ti
 const faqs = (a.faqs || []).filter((f) => f.q && f.a);
 const ld: unknown[] = [articleLd(a, url, cover?.src), breadcrumbLd(crumbs)];
 const fq = faqLd([{ type: 'faq', items: faqs }]); if (fq) ld.push(fq);
-const more = (await getArticles({ limit: 4 })).filter((x) => x.slug !== a.slug).slice(0, 3);
-const words = mdText(a.body_md).split(' ').length;
+const more = await getRelatedArticles(a, 3);
+const body = autolink(a.body_md, await linkRules(), `/learn/${a.slug}`).md;
+const words = mdText(body).split(' ').length;
 ---
 <Site title={a.seo?.title || `${a.title} | Naikurana`} description={a.seo?.description || a.excerpt} ogImage={cover?.src} ogType="article" jsonld={ld} robots={preview ? 'noindex, nofollow' : undefined}>
  <article>
@@ -37,11 +39,11 @@ const words = mdText(a.body_md).split(' ').length;
    <p class="eyebrow"><Icon name="leaf" />{a.category}</p>
    <h1>{a.title}</h1>
    <p class="lead">{a.excerpt}</p>
-   <p class="byline"><span>By {a.author}</span>{a.reviewed_by && <span>Reviewed by {a.reviewed_by}</span>}{a.published_at && <span>{fmtDate(a.published_at)}</span>}<span>{Math.max(2, Math.round(words / 200))} min read</span></p>
+   <p class="byline"><span>By {a.author}</span>{a.reviewed_by && <span>Reviewed by {a.reviewed_by}</span>}{a.published_at && <span>{fmtDate(a.published_at)}</span>}{a.updated_at && a.published_at && Date.parse(a.updated_at) - Date.parse(a.published_at) > 2 * 864e5 && <span>Updated {fmtDate(a.updated_at)}</span>}<span>{Math.max(2, Math.round(words / 200))} min read</span></p>
   </div></div>
   {cover && <div class="art-cover wrap" style="padding:0"><Img img={cover} eager sizes="(min-width:1000px) 1000px, 100vw" alt={cover.alt || ''} /></div>}
   </header>
-  <div class="blk"><div class="wrap"><div class="art-b prose" set:html={md(a.body_md, Astro.locals.linkCtx, 'a-')} /></div></div>
+  <div class="blk"><div class="wrap"><div class="art-b prose" set:html={md(body, Astro.locals.linkCtx, 'a-')} /></div></div>
   {faqs.length > 0 && <Block b={{ type: 'faq', heading: 'Questions', items: faqs }} s={s} idx={90} />}
   {(a.sources || []).length > 0 && <Block b={{ type: 'sources', items: a.sources }} s={s} />}
   <div class="blk"><div class="wrap narrow"><p class="foot">{s.site.disclaimer}</p></div></div>

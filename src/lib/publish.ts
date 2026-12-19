@@ -1,7 +1,9 @@
 // Publishing side effects: CDN purge + IndexNow ping (Bing, Yandex, Seznam, Naver; Google ignores IndexNow but
 // picks changes up from the sitemap lastmod).
 import { purge } from './cache';
-import { getSettings } from './settings';
+import { getSettings, saveSetting } from './settings';
+import { pageEntries, articleEntries } from './sitemap';
+import { randomBytes } from 'node:crypto';
 import { isProd, siteUrl } from './env';
 
 export const pagePath = (slug: string) => (slug ? '/' + slug : '/');
@@ -23,4 +25,23 @@ export async function indexNow(paths: string[]) {
 
 export async function afterPublish(tags: string[], paths: string[]) {
   await Promise.allSettled([purge(['site', ...tags]), indexNow(paths)]);
+}
+
+/** Daily (from the scheduler): makes sure an IndexNow key exists, then sends every page or article that changed
+ *  since the last run (all of them the first time). Bing feeds ChatGPT search and Copilot, so this matters for AI answers. */
+export async function indexNowSync() {
+  if (!isProd()) return { skipped: 'not production' };
+  const st = await getSettings();
+  const last = Date.parse(String((st as any).seo_sync?.indexnow_at || '')) || 0;
+  if (Date.now() - last < 20 * 3600_000) return { skipped: 'ran today' };
+  if (!String(st.analytics.indexnow_key || '').trim()) {
+    await saveSetting('analytics', { ...st.analytics, indexnow_key: randomBytes(16).toString('hex') }, 'Scheduler');
+    return { created_key: true }; // the key file must be live before the first ping; the next run sends URLs
+  }
+  const base = siteUrl();
+  const all = [...await pageEntries(), ...await articleEntries()];
+  const changed = all.filter((e) => !last || !e.lastmod || Date.parse(e.lastmod) > last).map((e) => e.loc.replace(base, '') || '/');
+  const r = changed.length ? await indexNow(changed) : { skipped: true };
+  await saveSetting('seo_sync' as never, { ...((st as any).seo_sync || {}), indexnow_at: new Date().toISOString(), last_count: changed.length, last_result: r }, 'Scheduler');
+  return { sent: changed.length, r };
 }
