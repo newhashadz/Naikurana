@@ -45,7 +45,7 @@
       const r = await fetch('/api/checkout/create-order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
       const o = await r.json();
       if (!r.ok) { reset(); return err(o.message, o.field); }
-      window.nkEv && nkEv('begin_checkout', { order: o.order_no });
+      window.nkEv && nkEv('begin_checkout', { order: o.order_no, value: o.amount / 100 });
       const done = async (resp) => {
         btn.textContent = 'Confirming payment…';
         const v = await fetch('/api/checkout/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ order_no: o.order_no, token: o.token, ...resp }) });
