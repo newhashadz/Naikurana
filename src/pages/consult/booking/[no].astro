@@ -6,19 +6,22 @@ import { noStore } from '../../../lib/cache';
 import { sha256 } from '../../../lib/razorpay';
 import { prepare } from '../../../lib/site';
 import { waLink } from '../../../lib/util';
+import { periodOf, periodsOf, periodRange } from '../../../lib/consult';
 noStore(Astro.response.headers);
 const s = await prepare(Astro);
 const sql = db();
 const t = Astro.url.searchParams.get('t') || '';
 const [c] = sql && t ? await sql<any[]>`select c.*, d.name doctor, d.published from consultations c join doctors d on d.id = c.doctor_id where booking_no = ${String(Astro.params.no).toUpperCase()}` : [];
 if (!c || c.access_token_hash !== sha256(t)) return Astro.rewrite('/404');
-const when = new Date(c.slot_start).toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const per = periodsOf(s.consult as any).find((p) => p.key === c.period) || periodOf(c.slot_start, periodsOf(s.consult as any));
+const dayStr = new Date(c.slot_start).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' });
+const when = per ? `${dayStr}, ${per.label.toLowerCase()} (${periodRange(per)})` : new Date(c.slot_start).toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 ---
 <Site title={`Booking ${c.booking_no} | Naikurana`} robots="noindex, nofollow" canonical={null} hideBar>
  <section class="blk"><div class="wrap narrow" style="max-width:760px">
   {c.status === 'confirmed' ? (
    <div class="callout"><Icon name="check" /><div><h1 style="font-size:clamp(28px,3.4vw,38px)">Your call is booked</h1>
-    <p><b>{when}</b> (India time), by {c.mode === 'phone' ? 'phone call' : c.mode === 'whatsapp' ? 'WhatsApp call' : 'video call'} with {c.published ? c.doctor : 'our Ayurvedic doctor'}. Booking <b>{c.booking_no}</b>.</p>
+    <p><b>{when}</b> (India time), by {c.mode === 'phone' ? 'phone call' : c.mode === 'whatsapp' ? 'WhatsApp call' : 'video call'} with {c.published ? c.doctor : 'our Ayurvedic doctor'}. Booking <b>{c.booking_no}</b>. We will message you on WhatsApp with the exact time.</p>
     <p style="margin-top:10px">Your ₹100 credit coupon for your first order: <b style="font-size:20px">{c.credit_coupon}</b></p></div></div>
   ) : (
    <div class="callout important"><Icon name="clock" /><div><h1 style="font-size:32px">Waiting for payment</h1><p>Booking {c.booking_no} is not confirmed yet. If you paid, this page will update in a minute.</p></div></div>

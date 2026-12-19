@@ -1,6 +1,6 @@
 ---
 import Admin from '../../layouts/Admin.astro';
-import { login, setSessionCookie, getSession } from '../../lib/auth';
+import { login, setSessionCookie, getSession, trustToken } from '../../lib/auth';
 import { rateLimit, clientIp } from '../../lib/ratelimit';
 import { audit } from '../../lib/audit';
 import { db } from '../../lib/db';
@@ -13,8 +13,8 @@ else if (Astro.request.method === 'POST') {
   const ip = clientIp(Astro.request);
   if (!(await rateLimit('login:' + ip, 10, 900))) error = 'Too many attempts from this network. Please wait 15 minutes.';
   else {
-    const r = await login(String(fd.get('email') || '').slice(0, 120), String(fd.get('password') || '').slice(0, 200), ip, Astro.request.headers.get('user-agent') || '');
-    if (r.ok) { setSessionCookie(Astro.cookies, r.token); await audit({ id: r.user.id, label: r.user.email }, 'login', 'staff', r.user.id, undefined, undefined, ip); return Astro.redirect(r.user.mfa_enabled ? '/admin/mfa' : safeNext, 303); }
+    const r = await login(String(fd.get('email') || '').slice(0, 120), String(fd.get('password') || '').slice(0, 200), ip, Astro.request.headers.get('user-agent') || '', trustToken(Astro.cookies));
+    if (r.ok) { setSessionCookie(Astro.cookies, r.token); await audit({ id: r.user.id, label: r.user.email }, r.trusted ? 'login_trusted_device' : 'login', 'staff', r.user.id, undefined, undefined, ip); return Astro.redirect(r.user.mfa_enabled && !r.trusted ? '/admin/mfa?next=' + encodeURIComponent(safeNext) : safeNext, 303); }
     error = r.error; await audit({ label: String(fd.get('email') || '').slice(0, 120) }, 'login_failed', 'staff', null, undefined, undefined, ip);
   }
 } else if (await getSession(Astro.cookies)) return Astro.redirect('/admin', 302);

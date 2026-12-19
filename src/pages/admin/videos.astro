@@ -1,0 +1,97 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { guard, postForm, f, fbool, fnum, done, actor, ip, isUuid } from '../../lib/admin';
+import { requireDb } from '../../lib/db';
+import { audit } from '../../lib/audit';
+import { purge } from '../../lib/cache';
+import { check } from '../../lib/compliance';
+import { parseVideoUrl, fetchVideoMeta, youtubeThumb, importYoutubeFeed, VIDEO_COLLECTIONS } from '../../lib/videos';
+import { getSettings } from '../../lib/settings';
+const s = guard(Astro, 'media.edit'); if (s instanceof Response) return s;
+const sql = requireDb();
+const here = '/admin/videos'; const me = actor(s);
+const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+const wording = async (...t: (string | null)[]) => { const c = await check(t.filter(Boolean).join('\n')); return c.blocked.length ? `Please reword: “${c.blocked[0].term}” is not allowed for a food supplement.` : ''; };
+if (fd) {
+  const act = f(fd, 'action');
+  if (act === 'add') {
+    const p = parseVideoUrl(f(fd, 'url', 400));
+    if (!p) return done(Astro, here, 'That link is not a YouTube, Shorts, Instagram Reel or Facebook video link. Copy the link from the Share button and paste it again.', 'err');
+    const meta = await fetchVideoMeta(p.url);
+    const title = f(fd, 'title', 200) || meta.title || '';
+    if (title.length < 3) return done(Astro, here, 'Please type a title for this video (Instagram and Facebook do not share one with us).', 'err');
+    const desc = f(fd, 'description', 600) || null;
+    const bad = await wording(title, desc); if (bad) return done(Astro, here, bad, 'err');
+    const col = VIDEO_COLLECTIONS.includes(f(fd, 'collection')) ? f(fd, 'collection') : 'gallery';
+    try {
+      await sql`insert into videos (platform, kind, url, video_id, title, description, thumbnail, collection, published_on, active, created_by)
+        values (${p.platform}, ${p.kind}, ${p.url}, ${p.video_id}, ${title}, ${desc}, ${f(fd, 'thumbnail', 300) || meta.thumbnail || (p.platform === 'youtube' ? youtubeThumb(p.video_id) : null)}, ${col}, ${f(fd, 'published_on', 10) || null}, ${fbool(fd, 'active')}, ${s.user.email})`;
+    } catch (e) { return done(Astro, here, /unique|duplicate/.test((e as Error).message) ? 'This video is already in the list.' : 'Could not save the video.', 'err'); }
+    await audit(me, 'video_add', 'video', p.url, undefined, { title, col }, ip(Astro));
+    purge(['site']).catch(() => {});
+    return done(Astro, here, `Added “${title}”.${fbool(fd, 'active') ? ' It is on the site now.' : ' Tick “Show on site” when you are ready.'}`);
+  }
+  if (act === 'import') {
+    try { const r: any = await importYoutubeFeed({ force: true }); return done(Astro, here, r.error ? r.error : r.skipped ? 'Set the YouTube channel id in Settings → Videos first.' : `Checked the channel: ${r.added} new video${r.added === 1 ? '' : 's'} added.`, r.error ? 'err' : 'ok'); }
+    catch (e) { return done(Astro, here, 'Could not reach YouTube: ' + (e as Error).message.slice(0, 120), 'err'); }
+  }
+  const id = f(fd, 'id', 40);
+  if (!isUuid(id)) return done(Astro, here, 'Video not found.', 'err');
+  if (act === 'save') {
+    const title = f(fd, 'title', 200); if (title.length < 3) return done(Astro, here, 'The title is too short.', 'err');
+    const desc = f(fd, 'description', 600) || null;
+    const bad = await wording(title, desc); if (bad) return done(Astro, here, bad, 'err');
+    await sql`update videos set title = ${title}, description = ${desc}, collection = ${VIDEO_COLLECTIONS.includes(f(fd, 'collection')) ? f(fd, 'collection') : 'gallery'},
+      thumbnail = ${f(fd, 'thumbnail', 300) || null}, sort = ${Math.trunc(fnum(fd, 'sort') ?? 0)}, published_on = ${f(fd, 'published_on', 10) || null}, active = ${fbool(fd, 'active')} where id = ${id}`;
+    await audit(me, 'video_update', 'video', id, undefined, { title }, ip(Astro));
+    purge(['site']).catch(() => {});
+    return done(Astro, here, 'Saved.');
+  }
+  if (act === 'delete') {
+    await sql`delete from videos where id = ${id}`;
+    await audit(me, 'video_delete', 'video', id, undefined, undefined, ip(Astro));
+    purge(['site']).catch(() => {});
+    return done(Astro, here, 'Removed from the site. The video itself stays on YouTube / Instagram.');
+  }
+  return done(Astro, here, 'Unknown action.', 'err');
+}
+const st: any = (await getSettings() as any).videos || {};
+const show = Astro.url.searchParams.get('show') || '';
+const rows = await sql<any[]>`select * from videos where ${show === 'hidden' ? sql`not active` : show === 'live' ? sql`active` : sql`true`} order by active, sort desc, coalesce(published_on, created_at::date) desc, created_at desc limit 300`;
+const [{ hidden }] = await sql<any[]>`select count(*) filter (where not active)::int hidden from videos`;
+const thumb = (v: any) => (v.thumbnail && /^https:\/\//.test(v.thumbnail) ? v.thumbnail : v.platform === 'youtube' ? youtubeThumb(v.video_id) : '/img/pods-sway-poster.webp');
+const PL: Record<string, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook' };
+---
+<Admin title="Videos (YouTube, Shorts, Reels)">
+ <div class="card"><p style="margin:0">Paste a link to show a video in the site’s video galleries. The video plays from YouTube, Instagram or Facebook, so it uses <b>no space</b> on our server. To upload a video file directly instead, use a Video section on a page (that option stays as it is).
+  {st.auto_import ? <> New uploads on the YouTube channel are added here automatically every 6 hours{st.auto_show ? ' and shown on the site straight away.' : ', hidden until you tick “Show on site”.'}</> : <> Automatic import from YouTube is off (Settings → Videos).</>}</p></div>
+ <section class="card"><h2>Add a video</h2>
+  <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="add" />
+   <div class="fld"><label for="vu">Video link *</label><input id="vu" name="url" type="url" required placeholder="https://youtu.be/…  ·  https://www.youtube.com/shorts/…  ·  https://www.instagram.com/reel/…  ·  https://www.facebook.com/reel/…" /><small>YouTube titles and thumbnails fill in by themselves. For Instagram and Facebook, type a title.</small></div>
+   <div class="row"><div class="fld"><label for="vt">Title (optional for YouTube)</label><input id="vt" name="title" maxlength="200" /></div>
+    <div class="fld"><label for="vc">Show in gallery</label><select id="vc" name="collection">{VIDEO_COLLECTIONS.map((c) => <option>{c}</option>)}</select></div>
+    <div class="fld"><label for="vd">Date posted</label><input id="vd" name="published_on" type="date" /></div></div>
+   <div class="fld"><label for="vx">Short description (helps Google and AI search)</label><textarea id="vx" name="description" rows="2" maxlength="600"></textarea></div>
+   <div class="fld"><label for="vth">Cover photo (optional, useful for Reels)</label><input id="vth" name="thumbnail" maxlength="300" placeholder="Name of a photo in the Media library, e.g. one in the “video” folder" /><small>Empty = YouTube’s own thumbnail, or a farm photo for Reels.</small></div>
+   <label class="chk"><input type="checkbox" name="active" checked /> Show on site</label>
+   <div><button class="btn sm">Add video</button></div></form>
+  <form method="post" style="margin-top:12px"><input type="hidden" name="_csrf" value={s.csrf} /><button class="btn ghost sm" name="action" value="import">Check the YouTube channel for new videos now</button></form>
+ </section>
+ <div class="filters"><a class:list={['btn sm', show && 'ghost']} href="?">All ({rows.length})</a><a class:list={['btn sm', show !== 'live' && 'ghost']} href="?show=live">On the site</a><a class:list={['btn sm', show !== 'hidden' && 'ghost']} href="?show=hidden">Hidden ({hidden})</a></div>
+ {rows.length === 0 && <p class="muted">No videos yet. Paste a link above.</p>}
+ <div class="mgrid">
+  {rows.map((v) => <details class="mcard"><summary><img src={thumb(v)} alt="" loading="lazy" width="200" height="150" referrerpolicy="no-referrer" /><span><b>{v.title}</b><small>{PL[v.platform]} {v.kind} · {v.collection}{v.source === 'youtube_feed' && ' · auto'}</small>{v.active ? <small style="color:#1e6b33">On the site</small> : <small style="color:var(--amber)">Hidden</small>}</span></summary>
+   <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="id" value={v.id} />
+    <p class="muted"><a href={v.url} target="_blank" rel="noopener">{v.url}</a></p>
+    <div class="fld"><label>Title</label><input name="title" value={v.title} required maxlength="200" /></div>
+    <div class="fld"><label>Description</label><textarea name="description" rows="2" maxlength="600">{v.description || ''}</textarea></div>
+    <div class="row"><div class="fld"><label>Gallery</label><select name="collection">{VIDEO_COLLECTIONS.map((c) => <option selected={c === v.collection}>{c}</option>)}</select></div>
+     <div class="fld"><label>Order (higher shows first)</label><input name="sort" type="number" value={v.sort} /></div>
+     <div class="fld"><label>Date posted</label><input name="published_on" type="date" value={v.published_on ? new Date(v.published_on).toISOString().slice(0, 10) : ''} /></div></div>
+    <div class="fld"><label>Cover photo (Media library name, or empty)</label><input name="thumbnail" value={v.thumbnail || ''} maxlength="300" /></div>
+    <label class="chk"><input type="checkbox" name="active" checked={v.active} /> Show on site</label>
+    <div class="acts"><button class="btn sm" name="action" value="save">Save</button><button class="btn ghost sm" name="action" value="delete" data-confirm="Remove this video from the site?">Remove</button></div>
+   </form></details>)}
+ </div>
+ <style is:global>.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}.mcard{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.mcard[open]{grid-column:span 2}.mcard summary{list-style:none;cursor:pointer}.mcard summary::-webkit-details-marker{display:none}.mcard img{width:100%;height:150px;object-fit:cover;display:block}.mcard summary>span{display:grid;padding:10px 12px;gap:2px;font-size:14px}.mcard small{color:var(--muted)}.mcard form{padding:0 12px 14px}@media(max-width:640px){.mcard[open]{grid-column:auto}}</style>
+</Admin>

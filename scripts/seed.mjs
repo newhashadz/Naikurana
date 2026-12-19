@@ -8,6 +8,7 @@ import postgres from 'postgres';
 import { CORE_PAGES } from '../src/data/pages-core.js';
 import { INFO_PAGES, POLICY_PAGES, LANDING_PAGES } from '../src/data/pages-info.js';
 import { ARTICLES } from '../src/data/articles.js';
+import { TOPIC_PLAN } from '../src/data/topic-plan.js';
 import { BANNED_TERMS } from '../src/data/compliance.js';
 
 const url = process.env.DATABASE_URL || process.env.NETLIFY_DATABASE_URL;
@@ -45,7 +46,6 @@ for (const f of fs.readdirSync(imgDir)) {
 delete groups['hero-m'];
 for (const [key, files] of Object.entries(groups)) {
   const [exists] = await sql`select id from media where storage = 'static' and filename = ${key} limit 1`;
-  if (exists) continue;
   const variants = [];
   for (const { f } of files.sort((a, b) => (a.w || 0) - (b.w || 0))) {
     const meta = await sharp(path.join(imgDir, f)).metadata();
@@ -53,6 +53,8 @@ for (const [key, files] of Object.entries(groups)) {
   }
   const big = variants[variants.length - 1];
   const bytes = fs.statSync(path.join(root, 'public', big.src)).size;
+  // Built-in photos can be re-cropped or re-marked in the repo: keep their sizes in step.
+  if (exists) { await sql`update media set variants = ${sql.json(variants)}, path = ${big.src}, width = ${big.w}, height = ${big.h}, bytes = ${bytes} where id = ${exists.id}`; continue; }
   const slot = key === 'farm' ? 'farm' : key === 'founders' ? 'founders' : key === 'box' ? 'box' : null;
   await sql`insert into media (storage, path, variants, filename, mime, width, height, bytes, alt, collection, location, people_consent, default_slot, created_by)
     values ('static', ${big.src}, ${sql.json(variants)}, ${key}, 'image/webp', ${big.w}, ${big.h}, ${bytes}, ${ALT[key] || ''}, ${COLL(key)}, 'Kannur, Kerala', ${key.startsWith('dr-') || key === 'founders' ? null : true}, ${slot}, 'seed')
@@ -76,8 +78,11 @@ for (const p of pages) {
 }
 for (const a of ARTICLES) {
   const [cover] = await sql`select id from media where filename = ${a.cover} limit 1`;
-  await sql`insert into articles (slug, title, excerpt, category, body_md, faqs, related_page, target_keyword, status, cover_media_id, published_at, author, updated_by)
-    values (${a.slug}, ${a.title}, ${a.excerpt}, ${a.category}, ${a.body_md}, ${sql.json(a.faqs || [])}, ${a.related_page}, ${a.target_keyword}, 'published', ${cover?.id || null}, now(), 'Naikurana team', 'seed')
+  // New seed articles can be scheduled (publish_at) so they go live one by one through the cron, with an editor able to stop them.
+  const at = a.publish_in_days != null ? new Date(Date.now() + a.publish_in_days * 864e5) : null;
+  await sql`insert into articles (slug, title, excerpt, category, tags, body_md, faqs, sources, related_page, target_keyword, seo, status, cover_media_id, published_at, publish_at, author, reviewed_by, updated_by)
+    values (${a.slug}, ${a.title}, ${a.excerpt}, ${a.category}, ${a.tags || []}, ${a.body_md}, ${sql.json(a.faqs || [])}, ${sql.json(a.sources || [])}, ${a.related_page}, ${a.target_keyword}, ${sql.json(a.seo || {})},
+      ${at ? 'in_review' : 'published'}, ${cover?.id || null}, ${at ? null : new Date()}, ${at}, 'Naikurana team', ${a.reviewed_by || null}, 'seed')
     on conflict (slug) do nothing`;
 }
 
@@ -135,11 +140,12 @@ if ((await sql`select count(*)::int c from nudges`)[0].c === 0) {
 }
 
 if ((await sql`select count(*)::int c from doctors`)[0].c === 0) {
-  const hours = { mon: [['18:00', '20:00']], tue: [['18:00', '20:00']], wed: [['18:00', '20:00']], thu: [['18:00', '20:00']], fri: [['18:00', '20:00']], sat: [['10:00', '13:00']] };
-  await sql`insert into doctors (slug, name, title, qualification, bio, photo, languages, weekly_hours, sort) values
-    ('dr-satish-nambiar', 'Dr. Satish Nambiar', 'Ayurvedic physician', 'BSc, BAMS, DPH & PT', 'Ayurvedic physician with decades of practice. Focus: men''s health, strength and daily routine.', 'dr-satish-nambiar', ${['English', 'Malayalam']}, ${sql.json(hours)}, 1),
-    ('dr-hiba-ismail', 'Dr. Hiba Ismail', 'Ayurvedic physician', 'BAMS, CCIM (NIMHANS)', 'Ayurvedic physician. Focus: women''s health, stress and sleep.', 'dr-hiba-ismail', ${['English', 'Malayalam']}, ${sql.json(hours)}, 2),
-    ('dr-abna-ali', 'Dr. Abna Ali', 'Ayurvedic physician', 'BAMS, MBA, PGDAC, PGDABC', 'Ayurvedic physician. Focus: family wellness, diet and lifestyle.', 'dr-abna-ali', ${['English', 'Malayalam']}, ${sql.json(hours)}, 3)`;
+  const day = [['10:00', '12:00'], ['14:00', '16:00'], ['18:00', '20:00']];
+  const hours = { mon: day, tue: day, wed: day, thu: day, fri: day, sat: day };
+  await sql`insert into doctors (slug, name, title, qualification, focus, bio, photo, languages, weekly_hours, published, sort) values
+    ('dr-satish-nambiar', 'Dr. Satish Nambiar', 'Ayurvedic physician', 'BSc, BAMS, DPH & PT', 'Men''s health, strength and daily routine', 'Ayurvedic physician with decades of practice, and the key formulator at JJ Herbals.', 'dr-satish-nambiar', ${['English', 'Malayalam']}, ${sql.json(hours)}, true, 1),
+    ('dr-hiba-ismail', 'Dr. Hiba Ismail', 'Ayurvedic physician', 'BAMS, CCIM (NIMHANS)', 'Women''s health, stress and sleep', null, 'dr-hiba-ismail', ${['English', 'Malayalam']}, ${sql.json(hours)}, true, 2),
+    ('dr-abna-ali', 'Dr. Abna Ali', 'Ayurvedic physician', 'BAMS, MBA, PGDAC, PGDABC', 'Family wellness, diet and lifestyle', null, 'dr-abna-ali', ${['English', 'Malayalam']}, ${sql.json(hours)}, true, 3)`;
 }
 
 if ((await sql`select count(*)::int c from ai_blog_topics`)[0].c === 0) {
@@ -152,6 +158,13 @@ if ((await sql`select count(*)::int c from ai_blog_topics`)[0].c === 0) {
     ['Health Drink for Children: What Parents Should Know', 'health drink for children', 'Family', '/benefits/memory-and-family'],
   ];
   for (const [t, k, c, r] of queue) await sql`insert into ai_blog_topics (topic, keyword, category, related_page, created_by) values (${t}, ${k}, ${c}, ${r}, 'seed')`;
+}
+
+// SEO plan topics → AI writer suggestions (added once; ones already written or queued are skipped)
+for (const [t, k, c, r] of TOPIC_PLAN) {
+  await sql`insert into ai_blog_topics (topic, keyword, category, related_page, status, created_by)
+    select ${t}, ${k}, ${c}, ${r}, 'skipped', 'SEO plan' where not exists (select 1 from ai_blog_topics where lower(topic) = lower(${t}) or lower(keyword) = lower(${k}))
+      and not exists (select 1 from articles where lower(target_keyword) = lower(${k}))`;
 }
 
 console.log(`seeded: ${pages.length} pages, ${ARTICLES.length} articles, ${Object.keys(groups).length} media items`);

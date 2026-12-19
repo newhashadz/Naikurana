@@ -63,6 +63,7 @@
     new IntersectionObserver(([e]) => { if (e.isIntersecting) { const s = v.querySelector('source'); if (s && s.dataset.src) { s.src = s.dataset.src; delete s.dataset.src; v.load(); } v.play().catch(() => {}); } else v.pause(); }, { rootMargin: '200px' }).observe(v);
   });
   /* YouTube: load the player only on click (privacy-enhanced domain) */
+  $$('.vid button[data-embed]').forEach((b) => b.addEventListener('click', () => { const u = b.dataset.embed; if (!/^https:\/\/(www\.youtube-nocookie\.com|www\.instagram\.com|www\.facebook\.com)\//.test(u)) return; const f = document.createElement('iframe'); f.src = u; f.allow = 'autoplay; encrypted-media; picture-in-picture; clipboard-write'; f.allowFullscreen = true; f.loading = 'lazy'; f.title = b.getAttribute('aria-label') || 'Video'; b.parentElement.querySelector('.plat')?.remove(); b.parentElement.replaceChildren(f); }));
   $$('.vid button[data-yt]').forEach((b) => b.addEventListener('click', () => { const f = document.createElement('iframe'); f.src = `https://www.youtube-nocookie.com/embed/${b.dataset.yt}?autoplay=1&rel=0`; f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen = true; f.title = b.getAttribute('aria-label') || 'Video'; b.parentElement.replaceChildren(f); }));
 
   /* ---------- pack pickers (home, product cards, product page) ---------- */

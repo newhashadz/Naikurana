@@ -8,6 +8,7 @@ import PackForm from './PackForm.astro';
 import { img as resolveImg, defaultSlot, loadMedia, toImg } from '../lib/media';
 import { getCatalog, getArticles } from '../lib/content';
 import { safeRead } from '../lib/db';
+import { listVideos, embedUrl, youtubeThumb } from '../lib/videos';
 import { href } from '../lib/site';
 import { rupees, fmtDate, waLink } from '../lib/util';
 import type { Settings } from '../lib/settings';
@@ -30,11 +31,15 @@ const customHero = t === 'home_hero' && !!image?.src && b.image !== 'hero';
 const boxImg = t === 'home_hero' ? await im(b.box_image) : null;
 const arts = t === 'articles' ? await getArticles({ limit: Math.min(12, +(b.count || 3)), category: b.category || undefined }) : [];
 const artImgs = t === 'articles' ? await Promise.all(arts.map((a) => im(a.cover_media_id || a.cover))) : [];
-const doctors = t === 'doctors' ? await safeRead((sql) => sql`select slug, name, title, qualification, languages, bio, photo from doctors where published order by sort`, []) : [];
+const doctors = t === 'doctors' ? await safeRead((sql) => sql`select slug, name, title, qualification, reg_no, focus, languages, bio, photo, active from doctors where published order by sort`, []) : [];
 const docImgs = await Promise.all(doctors.map((d: any) => im(d.photo)));
 const batches = t === 'batches' ? await safeRead((sql) => sql`select batch_no, sku, mfg_date, expiry, ldopa_pct, protein_g, report_url, report_media_id, qc_status from batches where qc_status in ('passed') order by mfg_date desc nulls last limit 20`,
   [{ batch_no: 'K2038', ldopa_pct: 4.88, protein_g: 37.1, qc_status: 'passed', mfg_date: null, expiry: null, report_url: null }, { batch_no: 'K2039', ldopa_pct: 3.61, protein_g: 36.2, qc_status: 'passed', mfg_date: null, expiry: null, report_url: null }]) : [];
 const reviews = t === 'reviews' ? await safeRead((sql) => sql`select rating, title, body, name, city, verified, created_at from reviews where status = 'approved' and rating >= ${+(b.min || 1)} order by created_at desc limit 12`, []) : [];
+const vids = t === 'video_gallery' ? await listVideos(String(b.collections || '').split(',').map((x) => x.trim()).filter(Boolean), Math.min(48, +(b.count || 24))) : [];
+const vidImgs = await Promise.all(vids.map((v) => (v.thumbnail && !/^https?:/.test(v.thumbnail) ? im(v.thumbnail) : null)));
+const fallbackPoster = t === 'video_gallery' ? await im('pods-sway-poster') : null;
+const PLAT: Record<string, string> = { youtube: 'YouTube', instagram: 'Instagram Reel', facebook: 'Facebook' };
 let gallery: any[] = [];
 if (t === 'gallery') {
   const cols = String(b.collections || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -394,6 +399,16 @@ const yt = (u?: string) => { const m = String(u || '').match(/(?:youtu\.be\/|v=|
 </div></section>
 )}
 
+{t === 'video_gallery' && (
+<section class={cls()}><div class="wrap"><Head heading={b.heading} sub={b.sub} home={home} />
+ {vids.length ? <div class="vgal">{vids.map((v, i) => { const tall = v.kind !== 'video'; const th = vidImgs[i]?.src || (v.platform === 'youtube' ? (v.thumbnail?.startsWith('https://i.ytimg.com/') ? v.thumbnail : youtubeThumb(v.video_id)) : fallbackPoster?.src);
+  return <figure class:list={['rv', tall && 'tall']} style={`--d:${i % 3}`}>
+   <div class="vid vcard">{th && <img src={th} alt="" loading="lazy" width="480" height={tall ? 852 : 270} />}<button type="button" data-embed={embedUrl(v)} data-tall={tall ? '1' : undefined} aria-label={`Play video: ${v.title}`}><span><Icon name="i-play" /></span></button><em class="plat">{PLAT[v.platform]}</em></div>
+   <figcaption><b>{v.title}</b>{v.description && <small>{v.description.slice(0, 140)}{v.description.length > 140 ? '…' : ''}</small>}</figcaption></figure>; })}</div>
+  : <p class="empty">Videos are on their way. Meanwhile, visit our <a class="lnk-u" href={H('social:youtube')} target="_blank" rel="noopener">YouTube channel</a>.</p>}
+</div></section>
+)}
+
 {t === 'articles' && (
 <section class={cls()}><div class="wrap"><Head heading={b.heading} home={home} />
  {arts.length ? <div class="arts">{arts.map((a, i) => <a class="rv" style={`--d:${i % 3}`} href={`/learn/${a.slug}`}><div class="ph">{artImgs[i] ? <Img img={artImgs[i]} sizes="(min-width:760px) 30vw, 92vw" alt="" /> : <img src="/img/seeds-500.webp" width="500" height="500" loading="lazy" alt="" />}</div><div class="tx"><small>{a.category}</small><h3>{a.title}</h3><p>{a.excerpt}</p></div></a>)}</div> : <p class="empty">New articles are coming soon.</p>}
@@ -402,7 +417,14 @@ const yt = (u?: string) => { const m = String(u || '').match(/(?:youtu\.be\/|v=|
 
 {t === 'doctors' && (
 <section class={cls()}><div class="wrap"><Head heading={b.heading} sub={b.sub} home={home} />
- {doctors.length ? <div class="docs">{doctors.map((d: any, i: number) => <article class="rv" style={`--d:${i}`}>{docImgs[i] && <Img img={docImgs[i]} sizes="120px" alt={d.name} />}<h3>{d.name}</h3><p class="foot" style="margin:4px 0 8px">{d.qualification}</p><p style="font-size:16px;color:var(--muted)">{d.bio}</p><p class="foot">Speaks {(d.languages || []).join(', ')}</p></article>)}</div>
+ {doctors.length ? <div class="docs">{doctors.map((d: any, i: number) => <article class="rv" style={`--d:${i}`} id={d.slug}>
+   <div class="dph">{docImgs[i] ? <Img img={docImgs[i]} sizes="(min-width:760px) 30vw, 88vw" alt={`${d.name}, ${d.title || 'Ayurvedic physician'}`} /> : <Icon name="stethoscope" />}</div>
+   <div class="dtx"><h3>{d.name}</h3><p class="dq">{d.qualification}</p>{d.title && <p class="foot" style="margin:0">{d.title}</p>}
+    {d.focus && <p class="dfocus"><b>Focus:</b> {d.focus}</p>}
+    {d.bio && <p class="dbio">{d.bio}</p>}
+    <p class="foot">Speaks {(d.languages || []).join(' and ')}{d.reg_no && <> · Reg. no. {d.reg_no}</>}</p>
+    {d.active && <a class="btn b-main" href={H("/consult/book")}><Icon name="calendar" />Book a call · {rupees(s.consult.fee_paise)}</a>}</div>
+  </article>)}</div>
   : <div class="callout rv"><Icon name="stethoscope" /><div><h3>Our Ayurvedic doctors</h3><p>Calls are with a registered Ayurvedic doctor from our panel. Doctor profiles appear here once their details are verified.</p></div></div>}
 </div></section>
 )}

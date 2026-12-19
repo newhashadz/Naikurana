@@ -1,23 +1,32 @@
 ---
 import Admin from '../../layouts/Admin.astro';
-import { markMfaOk } from '../../lib/auth';
-import { verifyTotp } from '../../lib/totp';
-import { rateLimit } from '../../lib/ratelimit';
+import { markMfaOk, verifyMfaCode, trustThisDevice, TRUST_DAYS } from '../../lib/auth';
+import { rateLimit, clientIp } from '../../lib/ratelimit';
 import { audit } from '../../lib/audit';
 const s = Astro.locals.staff;
 if (!s) return Astro.redirect('/admin/login');
-if (!s.user.mfa_enabled || s.mfaOk) return Astro.redirect('/admin');
+const next0 = (Astro.url.searchParams.get('next') || '/admin').replace(/[^\w/\-?=&]/g, '');
+const next = next0.startsWith('/admin') && !next0.startsWith('/admin/mfa') ? next0 : '/admin';
+if (!s.user.mfa_enabled || s.mfaOk) return Astro.redirect(next);
 let error = '';
 if (Astro.request.method === 'POST') {
   const fd = await Astro.request.formData();
   if (!(await rateLimit('mfa:' + s.user.id, 6, 300))) error = 'Too many tries. Wait 5 minutes.';
-  else if (verifyTotp(s.user.mfa_secret || '', String(fd.get('code') || ''))) { await markMfaOk(s.sid); await audit({ id: s.user.id, label: s.user.email }, 'mfa_ok', 'staff', s.user.id); return Astro.redirect('/admin', 303); }
-  else error = 'That code is not right. Use the current 6-digit code from your authenticator app.';
+  else if (await verifyMfaCode(s.user.id, String(fd.get('code') || ''))) {
+    await markMfaOk(s.sid);
+    const ip = clientIp(Astro.request);
+    if (fd.get('trust') === '1') await trustThisDevice(Astro.cookies, s.user.id, ip, Astro.request.headers.get('user-agent') || '');
+    await audit({ id: s.user.id, label: s.user.email }, fd.get('trust') === '1' ? 'mfa_ok_trusted' : 'mfa_ok', 'staff', s.user.id, undefined, undefined, ip);
+    return Astro.redirect(next, 303);
+  }
+  else error = 'That code is not right. Use the current 6-digit code from any of your authenticator apps.';
 }
 ---
 <Admin title="Two-step check">
- <div class="card"><h1>Enter your 6-digit code</h1><p class="muted">Open your authenticator app (Google Authenticator, Microsoft Authenticator or similar).</p>
+ <div class="card"><h1>Enter your 6-digit code</h1><p class="muted">Open any authenticator app you linked to this account (Google Authenticator, Microsoft Authenticator or similar).</p>
   {error && <p class="flash err">{error}</p>}
-  <form class="f" method="post"><div class="fld"><label for="c">Code</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required autofocus /></div><button class="btn">Continue</button></form>
+  <form class="f" method="post"><div class="fld"><label for="c">Code</label><input id="c" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" required autofocus /></div>
+   <label class="chk"><input type="checkbox" name="trust" value="1" checked /> Trust this device for {TRUST_DAYS} days (don't ask for a code here again). Untick on a shared or public computer.</label>
+   <button class="btn">Continue</button></form>
  </div>
 </Admin>

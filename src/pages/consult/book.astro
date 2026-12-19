@@ -4,12 +4,13 @@ import Icon from '../../components/Icon.astro';
 import { db } from '../../lib/db';
 import { noStore } from '../../lib/cache';
 import { prepare } from '../../lib/site';
-import { freeSlots } from '../../lib/consult';
+import { freePeriods, periodsOf } from '../../lib/consult';
 import { waLink, rupees } from '../../lib/util';
 noStore(Astro.response.headers);
 const s = await prepare(Astro);
 const sql = db();
-const days = sql && s.consult.enabled ? await freeSlots(sql, s.consult.days_ahead, s.consult.min_notice_hours).catch(() => new Map()) : new Map();
+const days = sql && s.consult.enabled ? await freePeriods(sql, s.consult.days_ahead, s.consult.min_notice_hours, periodsOf(s.consult as any)).catch(() => new Map()) : new Map();
+const ICON: Record<string, string> = { morning: '🌅', afternoon: '☀️', evening: '🌙' };
 const dayLabel = (k: string) => new Date(k + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 ---
 <Site title="Book a doctor call · ₹100 | Naikurana" description="Book a private call with our Ayurvedic doctor. ₹100, credited back to your first Naikurana order." robots="noindex, follow" hideBar>
@@ -22,15 +23,16 @@ const dayLabel = (k: string) => new Date(k + 'T00:00:00Z').toLocaleDateString('e
   ) : (
   <form class="co" id="bk" novalidate>
    <div class="form card-box">
-    <h2 style="font-size:22px">1. Choose a day and time (India time)</h2>
+    <h2 style="font-size:22px">1. Choose a day, then morning, afternoon or evening (India time)</h2>
     <div class="days" role="radiogroup" aria-label="Day" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:6px">
      {[...days.keys()].map((k, i) => <label class="pill"><input type="radio" name="day" value={k} checked={i === 0} /><span>{dayLabel(k)}</span></label>)}
     </div>
-    {[...days.entries()].map(([k, slots], i) => (
-     <div class="slots" data-day={k} hidden={i !== 0} role="radiogroup" aria-label={`Times on ${dayLabel(k)}`}>
-      {slots.map((sl: any) => <label class="pill"><input type="radio" name="slot" value={sl.start} /><span>{sl.label}</span></label>)}
+    {[...days.entries()].map(([k, list], i) => (
+     <div class="slots" data-day={k} hidden={i !== 0} role="radiogroup" aria-label={`Part of the day on ${dayLabel(k)}`}>
+      {list.map((p: any) => <label class="pill per"><input type="radio" name="slot" value={`${k}|${p.key}`} data-label={`${dayLabel(k)}, ${p.label.toLowerCase()} (${p.range})`} /><span><i aria-hidden="true">{ICON[p.key] || ''}</i><b>{p.label}</b><small>{p.range}</small></span></label>)}
      </div>
     ))}
+    <p class="foot" style="margin:6px 0 0">The doctor calls you within the time you choose. We confirm the exact time on WhatsApp.</p>
     <h2 style="font-size:22px;margin-top:10px">2. How should the doctor call you?</h2>
     <div style="display:flex;gap:8px;flex-wrap:wrap">{[['phone', 'Phone call'], ['whatsapp', 'WhatsApp call'], ['video', 'Video call']].map(([v, l], i) => <label class="pill"><input type="radio" name="mode" value={v} checked={i === 0} /><span>{l}</span></label>)}</div>
     <h2 style="font-size:22px;margin-top:10px">3. Your details</h2>
@@ -40,7 +42,7 @@ const dayLabel = (k: string) => new Date(k + 'T00:00:00Z').toLocaleDateString('e
     <div class="field"><label for="bt">What would you like to ask? (only the doctor sees this)</label><textarea id="bt" name="topic" required maxlength="600"></textarea></div>
     <label class="chk"><input type="checkbox" id="bc" required /><span>I understand this call is guidance on diet, lifestyle and how to take Naikurana, and is not an emergency service. I agree to the <a class="lnk-u" href="/policies/privacy">privacy policy</a>.</span></label>
    </div>
-   <aside class="sum"><h2 style="font-size:22px;margin-bottom:12px">Your booking</h2><p id="bs" class="foot">Choose a time.</p>
+   <aside class="sum"><h2 style="font-size:22px;margin-bottom:12px">Your booking</h2><p id="bs" class="foot">Choose a day and a part of the day.</p>
     <dl><dt>Consultation fee</dt><dd>{rupees(s.consult.fee_paise)}</dd><dt class="tot">You pay</dt><dd class="tot">{rupees(s.consult.fee_paise)}</dd></dl>
     <p class="foot">{s.consult.credit_note}</p>
     <p class="msg err" id="be2" role="alert" hidden></p>
@@ -48,6 +50,6 @@ const dayLabel = (k: string) => new Date(k + 'T00:00:00Z').toLocaleDateString('e
   </form>
   )}
  </div></section>
- <style>.pill{position:relative;cursor:pointer}.pill input{position:absolute;opacity:0}.pill span{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:600;white-space:nowrap}.pill input:checked+span{border-color:var(--leaf);background:#f2f8ef;box-shadow:inset 0 0 0 1px var(--leaf)}.pill input:focus-visible+span{outline:3px solid var(--pod)}.slots{display:flex;flex-wrap:wrap;gap:8px}</style>
+ <style>.pill{position:relative;cursor:pointer}.pill input{position:absolute;opacity:0}.pill span{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:600;white-space:nowrap}.pill input:checked+span{border-color:var(--leaf);background:#f2f8ef;box-shadow:inset 0 0 0 1px var(--leaf)}.pill input:focus-visible+span{outline:3px solid var(--pod)}.slots{display:flex;flex-wrap:wrap;gap:10px}.slots[hidden]{display:none}.per span{flex-direction:column;align-items:flex-start;justify-content:center;min-height:68px;padding:8px 20px;border-radius:16px;line-height:1.2;white-space:normal}.per i{font-style:normal;font-size:18px}.per b{font-size:17px}.per small{color:var(--muted);font-weight:500}</style>
  <script is:inline src="/js/consult.js" defer></script>
 </Site>

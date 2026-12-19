@@ -1,4 +1,5 @@
 ---
+import { siteUrl } from '../../../lib/env';
 import Admin from '../../../layouts/Admin.astro';
 import { guard, has, postForm, f, fbool, done, actor, ip } from '../../../lib/admin';
 import { requireDb } from '../../../lib/db';
@@ -114,5 +115,10 @@ const pages = await sql<any[]>`select slug, title from pages where status = 'pub
     </section>
    </div></div>
  </form>
+ {a.share_kit && Object.keys(a.share_kit).length > 0 && <section class="card"><h2>Share kit (ready-made posts for this article)</h2>
+  <p class="muted">Copy these after the article is live. {'{link}'} becomes the article address.</p>
+  <div class="row" style="align-items:start">{[['whatsapp', 'WhatsApp (English)'], ['whatsapp_ml', 'WhatsApp (Malayalam)'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['youtube_short', 'Shorts / Reels script']].filter(([k]) => a.share_kit[k]).map(([k, l]) =>
+   <div class="fld"><label>{l}</label><textarea rows="7" readonly onfocus="this.select()">{String(a.share_kit[k]).split('{link}').join(`${siteUrl()}/learn/${a.slug}`)}</textarea></div>)}</div>
+ </section>}
  <style is:global>.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:18px;align-items:start}@media(max-width:1000px){.grid2{grid-template-columns:1fr}}</style>
 </Admin>

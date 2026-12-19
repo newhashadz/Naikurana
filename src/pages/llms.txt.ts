@@ -19,6 +19,8 @@ Key facts:
 - Packs: ${variants.filter((v) => v.active).map((v) => `${v.label} ${rupees(v.price_paise)}`).join('; ')}. Delivery ₹${s.shipping.kerala_paise / 100} in Kerala, ₹${s.shipping.india_paise / 100} across India.
 - Contact: WhatsApp ${s.site.phone_display}, ${s.site.email}.
 
+Full text of every public page and article: ${base}/llms-full.txt
+
 ## Main pages
 ${pages.map((p) => `- [${p.seo?.title || p.slug}](${base}/${p.slug}): ${p.seo?.description || ''}`).join('\n')}
 

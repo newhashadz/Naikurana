@@ -3,11 +3,12 @@ import sharp from 'sharp';
 import { requireDb } from './db';
 import { clearMediaCache } from './media';
 import { watermarkComposite } from './watermark.mjs';
+import { getSettings } from './settings';
 
 export const MAX_UPLOAD = 12 * 1024 * 1024;
 const OK_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 const WIDTHS = [480, 960, 1600];
-export const COLLECTIONS = ['farm', 'founders', 'product-box', 'usage', 'process', 'lab', 'team', 'doctors', 'benefits', 'blog', 'other'];
+export const COLLECTIONS = ['farm', 'founders', 'product-box', 'usage', 'process', 'lab', 'team', 'doctors', 'benefits', 'blog', 'video', 'other'];
 
 export async function saveUpload(file: File, meta: { alt: string; collection?: string; caption?: string; by: string; watermark?: boolean }) {
   if (!file || typeof file.arrayBuffer !== 'function') throw new Error('Choose a photo to upload.');
@@ -26,12 +27,13 @@ export async function saveUpload(file: File, meta: { alt: string; collection?: s
   const widths = WIDTHS.filter((w) => w < W);
   if (!widths.length || W <= 1600) widths.push(Math.min(W, 1600));
   const uniq = [...new Set(widths)].sort((a, b) => a - b);
+  const wm = (await getSettings() as any).watermark || {};
   const out: { w: number; h: number; data: Buffer }[] = [];
   for (const w of uniq) {
     let img = base.clone().resize({ width: w, withoutEnlargement: true });
     if (meta.watermark !== false) {
       const r = await img.png().toBuffer({ resolveWithObject: true }); // resize first, then mark at the final size
-      const c = await watermarkComposite(r.info.width, r.info.height);
+      const c = await watermarkComposite(r.info.width, r.info.height, wm);
       img = c ? sharp(r.data).composite([c]) : sharp(r.data);
     }
     const data = await img.webp({ quality: 74, effort: 5 }).toBuffer();

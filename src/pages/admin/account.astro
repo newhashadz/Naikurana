@@ -3,12 +3,13 @@ import Admin from '../../layouts/Admin.astro';
 import QRCode from 'qrcode';
 import { requireDb } from '../../lib/db';
 import { guard, postForm, f, done, actor, ip } from '../../lib/admin';
-import { verifyPassword, hashPassword, passwordProblem, markMfaOk, mustEnrollMfa, revokeAllSessions } from '../../lib/auth';
+import { verifyPassword, hashPassword, passwordProblem, markMfaOk, mustEnrollMfa, revokeAllSessions, verifyMfaCode, MAX_MFA_DEVICES, MFA_REQUIRED, TRUST_DAYS, trustToken, trustId } from '../../lib/auth';
 import { newSecret, verifyTotp, otpauthUrl } from '../../lib/totp';
 import { audit } from '../../lib/audit';
 const s = guard(Astro); if (s instanceof Response) return s;
 const sql = requireDb();
 const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
+const [me0] = await sql<any[]>`select mfa_enabled from staff_users where id = ${s.user.id}`;
 if (fd) {
   const act = f(fd, 'action');
   if (act === 'password') {
@@ -19,22 +20,58 @@ if (fd) {
     if (np !== f(fd, 'confirm', 200)) return done(Astro, '/admin/account', 'The two new passwords do not match.', 'err');
     await sql`update staff_users set password_hash = ${await hashPassword(np)}, must_change_password = false where id = ${s.user.id}`;
     await sql`delete from staff_sessions where user_id = ${s.user.id} and id <> ${s.sid}`;
+    await sql`delete from staff_trusted_devices where user_id = ${s.user.id} and id <> ${trustId(trustToken(Astro.cookies))}`;
     await audit(actor(s), 'password_change', 'staff', s.user.id, undefined, undefined, ip(Astro));
     return done(Astro, '/admin/account', 'Password changed. Other devices were signed out.');
   }
-  if (act === 'mfa_start') { await sql`update staff_users set mfa_secret = ${newSecret()} where id = ${s.user.id} and not mfa_enabled`; return Astro.redirect('/admin/account?enroll=1', 303); }
+  const uuid = (x: string) => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x) ? x : '');
+  if (act === 'mfa_start') {
+    const [{ n }] = await sql<any[]>`select count(*)::int n from staff_mfa_devices where user_id = ${s.user.id}`;
+    if (n >= MAX_MFA_DEVICES) return done(Astro, '/admin/account', `You can link up to ${MAX_MFA_DEVICES} authenticator apps. Remove one first.`, 'err');
+    if (me0.mfa_enabled && !(await verifyMfaCode(s.user.id, f(fd, 'code', 10)))) return done(Astro, '/admin/account', 'To add another phone, first enter a current code from an app you already use.', 'err');
+    const label = f(fd, 'label', 60) || (n ? `Authenticator ${n + 1}` : 'Main authenticator');
+    await sql`delete from staff_mfa_devices where user_id = ${s.user.id} and not confirmed`;
+    const [d] = await sql<any[]>`insert into staff_mfa_devices (user_id, label, secret) values (${s.user.id}, ${label}, ${newSecret()}) returning id`;
+    return Astro.redirect('/admin/account?enroll=' + d.id, 303);
+  }
   if (act === 'mfa_confirm') {
-    const [u] = await sql<any[]>`select mfa_secret from staff_users where id = ${s.user.id}`;
-    if (!u.mfa_secret || !verifyTotp(u.mfa_secret, f(fd, 'code', 10))) return done(Astro, '/admin/account?enroll=1', 'That code did not match. Try the newest code.', 'err');
-    await sql`update staff_users set mfa_enabled = true where id = ${s.user.id}`; await markMfaOk(s.sid);
-    await audit(actor(s), 'mfa_enabled', 'staff', s.user.id, undefined, undefined, ip(Astro));
-    return done(Astro, '/admin', 'Two-step sign-in is on.');
+    const id = uuid(f(fd, 'id', 40));
+    const [d] = id ? await sql<any[]>`select id, secret, label from staff_mfa_devices where id = ${id} and user_id = ${s.user.id} and not confirmed` : [];
+    if (!d || !verifyTotp(d.secret, f(fd, 'code', 10))) return done(Astro, '/admin/account?enroll=' + id, 'That code did not match. Try the newest code.', 'err');
+    await sql`update staff_mfa_devices set confirmed = true, last_used_at = now() where id = ${d.id}`;
+    await sql`update staff_users set mfa_enabled = true, mfa_secret = coalesce(mfa_secret, ${d.secret}) where id = ${s.user.id}`; await markMfaOk(s.sid);
+    await audit(actor(s), 'mfa_device_added', 'staff', s.user.id, undefined, { label: d.label }, ip(Astro));
+    return done(Astro, '/admin/account', `“${d.label}” is linked. You can now sign in with a code from it.`);
+  }
+  if (act === 'mfa_remove') {
+    const id = uuid(f(fd, 'id', 40));
+    const [d] = id ? await sql<any[]>`select id, label, confirmed from staff_mfa_devices where id = ${id} and user_id = ${s.user.id}` : [];
+    if (!d) return done(Astro, '/admin/account', 'That authenticator was not found.', 'err');
+    const [{ left }] = await sql<any[]>`select count(*)::int left from staff_mfa_devices where user_id = ${s.user.id} and confirmed and id <> ${id}`;
+    if (d.confirmed && !left && MFA_REQUIRED.includes(s.user.role)) return done(Astro, '/admin/account', 'Your role must keep two-step sign-in, so you cannot remove your last authenticator. Add another one first.', 'err');
+    if (d.confirmed && !(await verifyMfaCode(s.user.id, f(fd, 'code', 10)))) return done(Astro, '/admin/account', 'Enter a current 6-digit code to remove an authenticator.', 'err');
+    await sql`delete from staff_mfa_devices where id = ${id}`;
+    if (d.confirmed && !left) await sql`update staff_users set mfa_enabled = false, mfa_secret = null where id = ${s.user.id}`;
+    else if (d.confirmed) await sql`update staff_users set mfa_secret = (select secret from staff_mfa_devices where user_id = ${s.user.id} and confirmed order by created_at limit 1) where id = ${s.user.id}`;
+    await audit(actor(s), 'mfa_device_removed', 'staff', s.user.id, { label: d.label }, undefined, ip(Astro));
+    return done(Astro, '/admin/account', `“${d.label}” was removed.`);
+  }
+  if (act === 'trust_forget') {
+    const id = f(fd, 'id', 80);
+    await sql`delete from staff_trusted_devices where id = ${id} and user_id = ${s.user.id}`;
+    return done(Astro, '/admin/account', 'That device will ask for a code next time.');
   }
   if (act === 'signout_all') { await revokeAllSessions(s.user.id); return Astro.redirect('/admin/login', 303); }
 }
-const [me] = await sql<any[]>`select email, name, role, mfa_enabled, mfa_secret, last_login_at, must_change_password from staff_users where id = ${s.user.id}`;
-const enrolling = !me.mfa_enabled && me.mfa_secret && Astro.url.searchParams.has('enroll');
-const qr = enrolling ? await QRCode.toString(otpauthUrl(me.mfa_secret, me.email), { type: 'svg', margin: 1, width: 200 }) : '';
+const [me] = await sql<any[]>`select email, name, role, mfa_enabled, last_login_at, must_change_password from staff_users where id = ${s.user.id}`;
+const devices = await sql<any[]>`select id, label, confirmed, secret, created_at, last_used_at from staff_mfa_devices where user_id = ${s.user.id} order by created_at`;
+const linked = devices.filter((d) => d.confirmed);
+const enrollId = Astro.url.searchParams.get('enroll') || '';
+const pending = devices.find((d) => !d.confirmed && (d.id === enrollId || enrollId === '1'));
+const qr = pending ? await QRCode.toString(otpauthUrl(pending.secret, me.email), { type: 'svg', margin: 1, width: 200 }) : '';
+const myTrust = trustId(trustToken(Astro.cookies));
+const trusted = await sql<any[]>`select id, ip, user_agent, created_at, last_used_at, expires_at from staff_trusted_devices where user_id = ${s.user.id} and expires_at > now() order by last_used_at desc`;
+const when = (d: any) => (d ? new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : 'never');
 const sessions = await sql<any[]>`select ip, user_agent, last_seen_at, id = ${s.sid} as current from staff_sessions where user_id = ${s.user.id} and expires_at > now() order by last_seen_at desc`;
 ---
 <Admin title="My account">
@@ -42,12 +79,23 @@ const sessions = await sql<any[]>`select ip, user_agent, last_seen_at, id = ${s.
  {me.must_change_password && <p class="flash err">Please set a new password.</p>}
  <div class="grid2">
   <section class="card"><h2>Two-step sign-in</h2>
-   {me.mfa_enabled ? <p><span class="chip ok">On</span> You enter a code from your phone each time you sign in.</p>
-    : enrolling ? (<>
-      <p>1. Scan this with Google Authenticator or Microsoft Authenticator.</p><div set:html={qr} style="width:200px" />
-      <p class="muted">Or type this key: <code>{me.mfa_secret}</code></p>
-      <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="mfa_confirm" /><div class="fld"><label for="code">2. Enter the 6-digit code</label><input id="code" name="code" inputmode="numeric" required /></div><button class="btn">Turn on</button></form></>)
-    : <form method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="mfa_start" /><p><span class="chip warn">Off</span> Protects the admin even if your password leaks.</p><button class="btn" style="margin-top:10px">Set up two-step sign-in</button></form>}
+   {linked.length ? <p><span class="chip ok">On</span> A 6-digit code from <b>any</b> of these apps works. Link up to {MAX_MFA_DEVICES}, for example your phone, a second phone, and a phone kept in the office.</p>
+    : <p><span class="chip warn">Off</span> Protects the admin even if your password leaks.</p>}
+   {linked.length > 0 && <div class="tw"><table class="t"><thead><tr><th>Authenticator</th><th>Added</th><th>Last used</th><th></th></tr></thead><tbody>
+    {linked.map((d) => <tr><td><b>{d.label}</b></td><td>{when(d.created_at)}</td><td>{when(d.last_used_at)}</td><td>
+     <form method="post" class="acts"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="mfa_remove" /><input type="hidden" name="id" value={d.id} />
+      <input name="code" inputmode="numeric" placeholder="Current code" style="width:120px" required /><button class="btn ghost sm" data-confirm={`Remove ${d.label}?`}>Remove</button></form></td></tr>)}
+   </tbody></table></div>}
+   {pending ? (<div style="margin-top:12px">
+      <p><b>Linking “{pending.label}”.</b> 1. On that phone, open Google Authenticator or Microsoft Authenticator and scan this code.</p><div set:html={qr} style="width:200px" />
+      <p class="muted">Or type this key: <code>{pending.secret}</code></p>
+      <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="mfa_confirm" /><input type="hidden" name="id" value={pending.id} /><div class="fld"><label for="code">2. Enter the 6-digit code that phone shows</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required /></div><button class="btn">Link this authenticator</button></form>
+      <form method="post" style="margin-top:8px"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="mfa_remove" /><input type="hidden" name="id" value={pending.id} /><button class="btn ghost sm">Cancel</button></form></div>)
+    : linked.length < MAX_MFA_DEVICES && <form class="f" method="post" style="margin-top:12px"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="mfa_start" />
+      <div class="row"><div class="fld"><label for="lbl">Name for this authenticator</label><input id="lbl" name="label" maxlength="60" placeholder={linked.length ? 'e.g. Office phone, Teena’s phone' : 'e.g. My phone'} /></div>
+      {linked.length > 0 && <div class="fld"><label for="cc">A current code from an app you already use</label><input id="cc" name="code" inputmode="numeric" autocomplete="one-time-code" required /></div>}</div>
+      <div><button class="btn sm">{linked.length ? `Add another authenticator (${linked.length} of ${MAX_MFA_DEVICES})` : 'Set up two-step sign-in'}</button></div></form>}
+   <p class="muted" style="margin-top:10px">Giving someone else access? Add them as their own user under <a href="/admin/r/staff">Users and roles</a>, so each person has their own password, code and history.</p>
   </section>
   <section class="card"><h2>Change password</h2>
    <form class="f" method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="password" />
@@ -57,8 +105,14 @@ const sessions = await sql<any[]>`select ip, user_agent, last_seen_at, id = ${s.
     <button class="btn">Change password</button></form>
   </section>
  </div>
+ <section class="card"><h2>Trusted devices</h2>
+  <p class="muted">These browsers skip the 6-digit code for {TRUST_DAYS} days after a successful sign-in (your password is still needed).</p>
+  {trusted.length === 0 ? <p class="muted">None yet. Tick “Trust this device” on the code screen.</p> :
+  <div class="tw"><table class="t"><thead><tr><th>Device</th><th>Last used</th><th>Trusted until</th><th></th></tr></thead><tbody>{trusted.map((x) => <tr><td>{(x.user_agent || '').slice(0, 80)} {x.id === myTrust && <span class="chip ok">This device</span>}<br /><small class="muted">{x.ip}</small></td><td>{when(x.last_used_at)}</td><td>{when(x.expires_at)}</td>
+   <td><form method="post"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="trust_forget" /><input type="hidden" name="id" value={x.id} /><button class="btn ghost sm">Forget</button></form></td></tr>)}</tbody></table></div>}
+ </section>
  <section class="card"><h2>Signed-in devices</h2>
   <div class="tw"><table class="t"><thead><tr><th>Device</th><th>IP</th><th>Last active</th></tr></thead><tbody>{sessions.map((x) => <tr><td>{(x.user_agent || '').slice(0, 80)} {x.current && <span class="chip ok">This device</span>}</td><td>{x.ip}</td><td>{new Date(x.last_seen_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td></tr>)}</tbody></table></div>
-  <form method="post" style="margin-top:12px"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="signout_all" /><button class="btn ghost">Sign out everywhere</button></form>
+  <form method="post" style="margin-top:12px"><input type="hidden" name="_csrf" value={s.csrf} /><input type="hidden" name="action" value="signout_all" /><button class="btn ghost">Sign out everywhere (also forgets trusted devices)</button></form>
  </section>
 </Admin>
