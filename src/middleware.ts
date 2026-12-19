@@ -7,12 +7,12 @@ import { isProd } from './lib/env';
 function securityHeaders(h: Headers, admin: boolean) {
   const csp = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com",
+    "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com https://*.clarity.ms https://c.bing.com https://connect.facebook.net",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://*.razorpay.com https://i.ytimg.com https://www.google-analytics.com",
+    "img-src 'self' data: blob: https://*.razorpay.com https://i.ytimg.com https://*.google-analytics.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.clarity.ms https://c.bing.com https://www.facebook.com",
     "font-src 'self'",
     "media-src 'self'",
-    "connect-src 'self' https://*.razorpay.com https://lumberjack.razorpay.com https://www.google-analytics.com https://*.analytics.google.com",
+    "connect-src 'self' https://*.razorpay.com https://lumberjack.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.clarity.ms https://c.bing.com https://www.facebook.com https://connect.facebook.net",
     "frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.youtube-nocookie.com https://www.youtube.com https://www.instagram.com https://www.facebook.com https://www.google.com",
     "object-src 'none'", "base-uri 'self'", "form-action 'self'", admin ? "frame-ancestors 'none'" : "frame-ancestors 'self'",
     'upgrade-insecure-requests',

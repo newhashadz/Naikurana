@@ -22,9 +22,12 @@
   let sid = sessionStorage.getItem('nk_sid'); if (!sid) { sid = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('nk_sid', sid); }
   const utm = new URLSearchParams(location.search); ['utm_source', 'utm_medium', 'utm_campaign', 'src'].forEach((k) => utm.get(k) && sessionStorage.setItem('nk_' + k, utm.get(k)));
   const ev = (name, data = {}) => { try { const body = JSON.stringify({ name, path: location.pathname, sid, ref: document.referrer.slice(0, 200), src: sessionStorage.getItem('nk_utm_source') || sessionStorage.getItem('nk_src') || '', data }); navigator.sendBeacon ? navigator.sendBeacon('/api/events', new Blob([body], { type: 'application/json' })) : fetch('/api/events', { method: 'POST', body, headers: { 'content-type': 'application/json' }, keepalive: true }); } catch {} };
-  window.nkEv = ev;
+  // Mirror the key moments to GA4 and Meta Pixel when an admin has switched them on.
+  const MIRROR = { add_to_cart: ['add_to_cart', 'AddToCart'], begin_checkout: ['begin_checkout', 'InitiateCheckout'], lead: ['generate_lead', 'Lead'], contact_submit: ['generate_lead', 'Contact'], wa_click: ['whatsapp_click', 'Contact'], consult_book: ['consult_book', 'Schedule'] };
+  const evAll = (name, data = {}) => { ev(name, data); const m = MIRROR[name]; if (!m) return; try { window.gtag && gtag('event', m[0], data); window.fbq && fbq('track', m[1]); window.clarity && clarity('event', name); } catch {} };
+  window.nkEv = evAll;
   if (!/^\/(admin|api)/.test(location.pathname)) ev('page_view');
-  document.addEventListener('click', (e) => { const a = e.target.closest('[data-ev]'); if (a) ev(a.dataset.ev, { href: a.getAttribute('href') || '' }); });
+  document.addEventListener('click', (e) => { const a = e.target.closest('[data-ev]'); if (a) evAll(a.dataset.ev, { href: a.getAttribute('href') || '' }); });
 
   /* ---------- announcement rotation ---------- */
   const an = $$('.ann a'); let ai = 0;
@@ -73,7 +76,7 @@
       const bn = f.querySelector('[data-buynow]'); if (bn) bn.href = `/checkout?sku=${r.value}&qty=${qty}`; };
     f.addEventListener('change', sync); f.addEventListener('input', sync); sync();
     $$('[data-q]', f).forEach((b) => b.addEventListener('click', () => { const q = f.querySelector('[name=qty]'); q.value = Math.min(10, Math.max(1, (+q.value || 1) + +b.dataset.q)); sync(); }));
-    f.addEventListener('submit', (e) => { e.preventDefault(); const r = f.querySelector('input[name=sku]:checked'); const q = f.querySelector('[name=qty]'); cart.add(r.value, q ? Math.max(1, +q.value || 1) : 1); ev('add_to_cart', { sku: r.value }); say('Added to your cart.'); const go = f.querySelector('[data-after]'); if (go) go.hidden = false; });
+    f.addEventListener('submit', (e) => { e.preventDefault(); const r = f.querySelector('input[name=sku]:checked'); const q = f.querySelector('[name=qty]'); cart.add(r.value, q ? Math.max(1, +q.value || 1) : 1); evAll('add_to_cart', { sku: r.value }); say('Added to your cart.'); const go = f.querySelector('[data-after]'); if (go) go.hidden = false; });
   });
   const qp = new URLSearchParams(location.search).get('pack'); if (qp) { const r = $(`input[name=sku][value="${qp.replace(/[^A-Z0-9-]/g, '')}"]`); if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } }
 
@@ -185,7 +188,7 @@
 
   /* ---------- on-site nudges, loaded after the page is idle ---------- */
   if (!/^\/(admin|checkout|order)/.test(location.pathname)) {
-    const start = () => import('/js/nudges.js').then((m) => m.run({ ev, cart, say, sid })).catch(() => {});
+    const start = () => import('/js/nudges.js').then((m) => m.run({ ev: evAll, cart, say, sid })).catch(() => {});
     'requestIdleCallback' in window ? requestIdleCallback(() => setTimeout(start, 1200)) : setTimeout(start, 2500);
   }
 })();

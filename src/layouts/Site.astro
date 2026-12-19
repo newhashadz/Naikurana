@@ -5,6 +5,7 @@ import { prepare, NAV } from '../lib/site';
 import { getAnnouncements } from '../lib/content';
 import { waLink } from '../lib/util';
 import { siteUrl } from '../lib/env';
+import { trackingIds } from '../lib/tracking';
 
 interface Props {
   title: string; description?: string; canonical?: string | null; robots?: string; ogImage?: string; ogType?: string;
@@ -36,7 +37,8 @@ const org = {
   sameAs: socials.map(([, v]) => v.url),
 };
 const graph = [{ '@context': 'https://schema.org', '@graph': [org, { '@type': 'WebSite', '@id': base + '/#web', url: base + '/', name: s.site.brand, alternateName: s.site.spellings.split(',').map((x: string) => x.trim()), publisher: { '@id': base + '/#org' }, inLanguage: 'en-IN' }, ...(p.jsonld || [])] }];
-const ga = s.analytics.ga4_id && /^G-[A-Z0-9]+$/.test(s.analytics.ga4_id) ? s.analytics.ga4_id : '';
+const t = trackingIds(s.analytics);
+const ga = t.ga4;
 const year = new Date().getFullYear();
 ---
 <!doctype html>
@@ -57,8 +59,10 @@ const year = new Date().getFullYear();
 {canonical && <meta property="og:url" content={canonical} />}
 <meta property="og:locale" content="en_IN" />
 <meta name="twitter:card" content="summary_large_image" />
-{s.analytics.gsc_verification && <meta name="google-site-verification" content={s.analytics.gsc_verification} />}
-{s.analytics.bing_verification && <meta name="msvalidate.01" content={s.analytics.bing_verification} />}
+{t.gsc && <meta name="google-site-verification" content={t.gsc} />}
+{t.bing && <meta name="msvalidate.01" content={t.bing} />}
+{t.fb && <meta name="facebook-domain-verification" content={t.fb} />}
+{t.pin && <meta name="p:domain_verify" content={t.pin} />}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -71,7 +75,10 @@ const year = new Date().getFullYear();
 <script is:inline>document.documentElement.classList.add('js')</script>
 <script src="/js/site.js" defer></script>
 {ga && <script async src={`https://www.googletagmanager.com/gtag/js?id=${ga}`}></script>}
-{ga && <script is:inline define:vars={{ ga }}>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config',ga,{anonymize_ip:true})</script>}
+{ga && <script is:inline define:vars={{ ga }}>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}window.gtag=gtag;gtag('js',new Date());gtag('config',ga,{anonymize_ip:true})</script>}
+{t.gtm && <script is:inline define:vars={{ gtm: t.gtm }}>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s);j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i;f.parentNode.insertBefore(j,f)})(window,document,'script','dataLayer',gtm)</script>}
+{t.clarity && <script is:inline define:vars={{ cl: t.clarity }}>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src='https://www.clarity.ms/tag/'+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y)})(window,document,'clarity','script',cl)</script>}
+{t.pixel && <script is:inline define:vars={{ px: t.pixel }}>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init',px);fbq('track','PageView')</script>}
 </head>
 <body class:list={[p.bodyClass, !p.home && 'inner']} data-wa={s.site.whatsapp}>
 <a class="skip" href="#main">Skip to content</a>
