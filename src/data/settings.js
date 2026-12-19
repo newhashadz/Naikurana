@@ -100,9 +100,15 @@ export const DEFAULT_SETTINGS = {
     hide_on: '/checkout,/cart',
   },
   analytics: {
+    // Paste either the bare ID/code or the whole snippet the tool gives you; the site pulls the ID out.
     ga4_id: '',
     gsc_verification: '',
     bing_verification: '',
+    clarity_id: '',
+    meta_pixel_id: '',
+    facebook_domain_verification: '',
+    pinterest_verification: '',
+    gtm_id: '',
     indexnow_key: '',
     retention_days: 395,
   },

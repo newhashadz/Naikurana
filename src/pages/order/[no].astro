@@ -46,6 +46,6 @@ const reached = new Set(hist.map((h) => h.to_status));
   </div>
   <div class="card-box" style="margin-top:20px"><h2 style="font-size:20px">While you wait</h2><p class="sub" style="margin:8px 0 14px">Read how to take Naikurana: twice a day, in warm milk or water.</p><div class="cta" style="margin:0"><a class="btn b-main" href="/how-to-use">How to take it</a><a class="btn b-wa" href={waLink(s.site.whatsapp, 'ORDER-' + o.order_no)} target="_blank" rel="noopener"><Icon brand name="whatsapp" />Questions? WhatsApp us</a></div></div>
  </div></section>
- {paid && <script is:inline define:vars={{ no: o.order_no, total: o.total_paise }}>window.addEventListener('load',()=>{const k='nk_purchased_'+no;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');window.nkEv&&nkEv('purchase',{order:no,value:total/100});window.gtag&&gtag('event','purchase',{transaction_id:no,value:total/100,currency:'INR'})}})</script>}
+ {paid && <script is:inline define:vars={{ no: o.order_no, total: o.total_paise }}>window.addEventListener('load',()=>{const k='nk_purchased_'+no;if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,'1');window.nkEv&&nkEv('purchase',{order:no,value:total/100});window.gtag&&gtag('event','purchase',{transaction_id:no,value:total/100,currency:'INR'});window.fbq&&fbq('track','Purchase',{value:total/100,currency:'INR'})}})</script>}
  {o.status === 'payment_processing' && <script is:inline>setTimeout(()=>location.reload(),6000)</script>}
 </Site>
