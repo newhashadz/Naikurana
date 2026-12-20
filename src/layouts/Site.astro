@@ -21,9 +21,9 @@ const og = p.ogImage ? (p.ogImage.startsWith('http') ? p.ogImage : base + p.ogIm
 const ann = p.landing ? [] : await getAnnouncements();
 const wa = waLink(s.site.whatsapp, p.waCode || 'WEB');
 const socials = Object.entries(s.social).filter(([, v]) => (v as { url?: string }).url) as [string, { url: string; header: boolean; footer: boolean }][];
-const SOC_ORDER = ['youtube', 'facebook', 'instagram', 'pinterest', 'linkedin'];
+const SOC_ORDER = ['youtube', 'facebook', 'instagram', 'pinterest', 'linkedin', 'x'];
 const brandIcon = (k: string) => (SOC_ORDER.includes(k) ? k : null);
-const SOC_LABEL: Record<string, string> = { youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', pinterest: 'Pinterest', linkedin: 'LinkedIn' };
+const SOC_LABEL: Record<string, string> = { youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', pinterest: 'Pinterest', linkedin: 'LinkedIn', x: 'X' };
 const socOrdered = SOC_ORDER.map((k) => socials.find(([x]) => x === k)).filter(Boolean) as typeof socials;
 const socHead = socOrdered.filter(([, v]) => v.header);
 const socFoot = socOrdered.filter(([, v]) => v.footer);
