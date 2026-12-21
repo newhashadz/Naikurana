@@ -54,7 +54,7 @@ export function productLd(product: Product, variants: Variant[], rating?: { avg:
       offers: { '@type': 'Offer', url: `${url}?pack=${v.sku}`, priceCurrency: 'INR', price: (v.price_paise / 100).toFixed(2), priceValidUntil: valid,
         availability: v.track_stock && v.stock <= 0 ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition',
         seller: { '@id': siteUrl() + '/#org' },
-        shippingDetails: { '@type': 'OfferShippingDetails', shippingRate: { '@type': 'MonetaryAmount', value: '200', currency: 'INR' }, shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
+        shippingDetails: { '@type': 'OfferShippingDetails', shippingRate: { '@type': 'MonetaryAmount', value: '100', currency: 'INR' }, shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
           deliveryTime: { '@type': 'ShippingDeliveryTime', handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' }, transitTime: { '@type': 'QuantitativeValue', minValue: 3, maxValue: 7, unitCode: 'DAY' } } },
         hasMerchantReturnPolicy: { '@type': 'MerchantReturnPolicy', applicableCountry: 'IN', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: 2, returnMethod: 'https://schema.org/ReturnByMail', returnFees: 'https://schema.org/FreeReturn', merchantReturnLink: abs('/policies/refunds') } },
     })),

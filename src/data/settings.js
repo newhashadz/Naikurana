@@ -80,8 +80,8 @@ export const DEFAULT_SETTINGS = {
     box: 'Naikurana by JJ Herbals, herbal food supplement',
   },
   shipping: {
-    kerala_paise: 10000,
-    india_paise: 20000,
+    kerala_paise: 0,
+    india_paise: 10000,
     free_over_paise: 0,
     dispatch_days: '1 to 2 working days',
     delivery_days: '3 to 7 working days',

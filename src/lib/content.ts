@@ -71,7 +71,7 @@ export interface Product { id?: string; slug: string; name: string; subtitle: st
 
 const SEED_VARIANTS: Variant[] = [
   ['NKR-030', '1 Month Pack', '1 month', 30, 130000, null, 'One person, one month', 2],
-  ['NKR-090', '3 Month Pack', '3 months', 90, 366000, 'Best value', 'A family, or the full 3-month course', 4],
+  ['NKR-090', '3 Month Pack', '3 months', 90, 360000, 'Best value', 'A family, or the full 3-month course', 4],
 ].map(([sku, label, short, days, price, badge, best, sort]) => ({
   sku, label, short, days, servings: (days as number) * 2, price_paise: price, badge, best_for: best, gst_rate_bp: 1200, stock: 100, low_stock_threshold: 20, track_stock: false, active: true, sort,
 } as Variant));
@@ -92,7 +92,7 @@ export async function getAnnouncements() {
   return safeRead(
     (sql) => sql<{ text: string; link: string | null }[]>`select text, link from announcements where active and (starts_at is null or starts_at <= now()) and (ends_at is null or ends_at > now()) order by sort limit 5`,
     [
-      { text: 'Herbal food supplement from our own farm in Kannur. Delivery ₹100 in Kerala, ₹200 across India.', link: '/shop/naikurana' },
+      { text: 'Herbal food supplement from our own farm in Kannur. Free delivery in Kerala, ₹100 for the rest of India.', link: '/shop/naikurana' },
       { text: 'For the whole family: men, women, elders and children (one-fourth serving).', link: '/benefits' },
       { text: 'Pay easily with UPI.', link: '/shop/naikurana' },
     ],

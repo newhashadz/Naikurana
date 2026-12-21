@@ -32,3 +32,17 @@ test('an old buy link for a dropped pack offers the current packs', async ({ pag
   await expect(page.locator('#ol')).toContainText('Choose a pack');
   await expect(page.locator('#pay')).toBeDisabled();
 });
+
+test('prices and delivery: ₹1,300 / ₹3,600, free in Kerala, ₹100 elsewhere', async ({ request, page }) => {
+  const total = async (sku: string, state: string, pincode: string) =>
+    (await (await request.post('/api/cart/quote', { data: { items: [{ sku, qty: 1 }], state, pincode }, headers: { origin: test.info().project.use.baseURL! } })).json()).total;
+  expect(await total('NKR-030', 'Kerala', '670593')).toBe(130000);
+  expect(await total('NKR-030', 'Karnataka', '560001')).toBe(140000);
+  expect(await total('NKR-090', 'Kerala', '670593')).toBe(360000);
+  expect(await total('NKR-090', 'Karnataka', '560001')).toBe(370000);
+  await page.goto('/checkout?sku=NKR-090');
+  await page.selectOption('#state', 'Kerala');
+  await expect(page.locator('#sh')).toHaveText('Free');
+  for (const p of ['/', '/shop/naikurana', '/shop/compare-packs', '/cart', '/faq', '/policies/shipping', '/lp/3-months', '/llms.txt', '/feeds/google-merchant.xml'])
+    expect((await (await request.get(p)).text()).match(/₹200\b|₹3,660|3660\.00|Delivery ₹/)?.[0], p).toBeUndefined();
+});

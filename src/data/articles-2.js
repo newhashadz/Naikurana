@@ -132,20 +132,20 @@ If you take prescribed tablets, have a long-term health condition, or are pregna
     excerpt: 'A simple guide to the Naikurana packs, the price per day, and which one suits one person, a couple or the whole family.',
     target_keyword: 'naikurana price', related_page: '/shop/compare-packs', tags: ['packs', 'price', 'buying guide'],
     seo: { title: 'Naikurana Price and Packs: Which One to Choose?', description: 'Compare the 1-month and 3-month Naikurana packs, the price per day and delivery, and pick the right one for you or your family.' },
-    body_md: `**Quick answer:** If you are new to Naikurana, start with the **1-month pack (₹1,300)**. The **3-month pack (₹3,660)** is the best value per day and suits a couple, a family, or anyone following the full 3-month course. Delivery is ₹100 in Kerala and ₹200 across India.
+    body_md: `**Quick answer:** If you are new to Naikurana, start with the **1-month pack (₹1,300)**. The **3-month pack (₹3,600)** is the best value per day and suits a couple, a family, or anyone following the full 3-month course. Delivery is free in Kerala and ₹100 for the rest of India.
 
 | Pack | Price | Best for |
 |---|---|---|
 | 1 Month Pack | ₹1,300 | One person, one month |
-| 3 Month Pack | ₹3,660 | A family, or the full 3-month course (best value) |
+| 3 Month Pack | ₹3,600 | A family, or the full 3-month course (best value) |
 
 ## What does Naikurana cost per day?
 Naikurana is taken twice a day, morning and night. Looking at the price per day for one person:
 
 - 1-month pack: about **₹43 a day**
-- 3-month pack: about **₹41 a day**
+- 3-month pack: about **₹40 a day**
 
-So the bigger the pack, the lower the daily cost, and you also pay delivery fewer times. See the full table on [compare packs](/shop/compare-packs).
+So the bigger the pack, the lower the daily cost, and outside Kerala you also pay delivery fewer times. See the full table on [compare packs](/shop/compare-packs).
 
 ## Which pack should a first-time buyer choose?
 The **1-month pack** gives one person a full month to settle into the routine: a warm cup in the morning on an empty stomach and another at night. If you already know you want to follow the full course, go straight to the 3-month pack and pay less per day.
@@ -155,7 +155,7 @@ Naikurana is a health drink for the whole family, except pregnant women and brea
 
 - **A couple:** the 3-month pack, which lasts two people about 45 days.
 - **Parents and elders at home:** the 3-month pack works out cheapest per cup.
-- **Sending it to family in another state:** any pack, delivered across India for ₹200.
+- **Sending it to family in another state:** any pack. Delivery outside Kerala is ₹100 per order.
 
 Read [benefits for the family](/benefits/memory-and-family) and [how to take Naikurana](/how-to-use) for servings.
 
@@ -176,9 +176,9 @@ Ready to start? Choose your pack on the [Naikurana shop page](/shop/naikurana). 
 
 If you take prescribed tablets, have a long-term health condition, or are pregnant or breastfeeding, speak with your doctor before adding any herbal food supplement.`,
     faqs: [
-      { q: 'What is the price of Naikurana?', a: 'The 1-month pack is ₹1,300 and the 3-month pack is ₹3,660. Delivery is ₹100 in Kerala and ₹200 across India.' },
+      { q: 'What is the price of Naikurana?', a: 'The 1-month pack is ₹1,300 and the 3-month pack is ₹3,600. Delivery is free in Kerala and ₹100 for the rest of India.' },
       { q: 'Which Naikurana pack should I buy first?', a: 'Start with the 1-month pack to settle into the routine, or choose the 3-month pack for the full course at the lowest price per day.' },
-      { q: 'Which pack is best value?', a: 'The 3-month pack has the lowest price per day, about ₹41 for one person, and you pay delivery only once.' },
+      { q: 'Which pack is best value?', a: 'The 3-month pack has the lowest price per day, about ₹40 for one person.' },
       { q: 'Can I pay by UPI?', a: 'Yes. You can pay by UPI, card or net banking at checkout.' },
     ],
   },
