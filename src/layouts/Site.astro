@@ -158,7 +158,7 @@ const year = new Date().getFullYear();
  </div>
 </footer>
 
-{!p.hideBar && <div class="mbar" id="mbar"><p><b>Naikurana</b>from ₹700</p><a class="btn b-main" href={p.home ? '#shop' : '/shop/naikurana'}>Shop now</a><a class="wa" href={wa} target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp" data-ev="wa_click"><Icon brand name="whatsapp" /></a></div>}
+{!p.hideBar && <div class="mbar" id="mbar"><p><b>Naikurana</b>from ₹1,300</p><a class="btn b-main" href={p.home ? '#shop' : '/shop/naikurana'}>Shop now</a><a class="wa" href={wa} target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp" data-ev="wa_click"><Icon brand name="whatsapp" /></a></div>}
 {!hideChat && <a class="chat" href={wa} target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp" data-ev="wa_click"><Icon brand name="whatsapp" /></a>}
 {wander && <div class="wander" id="wander" aria-hidden="true" data-n={Math.max(0, Math.min(8, +motion.wandering_pods_count || 0))} data-o={Math.max(0.05, Math.min(0.4, +motion.wandering_pods_opacity || 0.22))}></div>}
 <slot name="end" />

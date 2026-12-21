@@ -60,7 +60,7 @@ A good powder comes from a named farm, says the seed is de-haired, shows its nat
 This article explains the itch of the pod. It does not make any claim about a health condition.
 
 ## Where Naikurana fits
-Naikurana by JJ Herbals is made only from de-haired seed grown on our own farm in Kannur and is lab-tested batch by batch. See the [15-day pack and the 3-month course](/shop/naikurana), or book a private [₹100 doctor call](/consult) if you have questions first.
+Naikurana by JJ Herbals is made only from de-haired seed grown on our own farm in Kannur and is lab-tested batch by batch. See the [1-month pack and the 3-month course](/shop/naikurana), or book a private [₹100 doctor call](/consult) if you have questions first.
 
 If you take prescribed tablets, have a long-term health condition, or are pregnant or breastfeeding, speak with your doctor before adding any herbal food supplement.`,
     faqs: [
@@ -116,7 +116,7 @@ The powder is packed in sealed packs with the batch number, FSSAI licence number
 This article describes how Naikurana is grown and made. Naikurana is a herbal food supplement, and we make no claim that it acts on any illness.
 
 ## Where Naikurana fits
-If you would like to try a cup made from seed you can trace to our own farm, start with the [15-day pack](/shop/naikurana?pack=NKR-015), or take the 3-month course. Questions before you start? Book a private [doctor call for ₹100](/consult), credited to your first order.
+If you would like to try a cup made from seed you can trace to our own farm, start with the [1-month pack](/shop/naikurana?pack=NKR-030), or take the 3-month course. Questions before you start? Book a private [doctor call for ₹100](/consult), credited to your first order.
 
 If you take prescribed tablets, have a long-term health condition, or are pregnant or breastfeeding, speak with your doctor before adding any herbal food supplement.`,
     faqs: [
@@ -128,36 +128,32 @@ If you take prescribed tablets, have a long-term health condition, or are pregna
   },
   {
     slug: 'which-naikurana-pack-to-choose', category: 'Family', publish_in_days: 7, cover: 'box',
-    title: '15 Days, 1 Month or 3 Months: Which Naikurana Pack Should You Choose?',
-    excerpt: 'A simple guide to the four Naikurana packs, the price per day, and which one suits a first try, one person, a couple or the whole family.',
+    title: '1 Month or 3 Months: Which Naikurana Pack Should You Choose?',
+    excerpt: 'A simple guide to the Naikurana packs, the price per day, and which one suits one person, a couple or the whole family.',
     target_keyword: 'naikurana price', related_page: '/shop/compare-packs', tags: ['packs', 'price', 'buying guide'],
-    seo: { title: 'Naikurana Price and Packs: Which One to Choose?', description: 'Compare the 15-day, 1-month, 45-day and 3-month Naikurana packs, the price per day and delivery, and pick the right one for you or your family.' },
-    body_md: `**Quick answer:** If you are trying Naikurana for the first time, start with the **15-day pack (₹700)**. For one person taking it every day, the **1-month pack (₹1,300)** is the usual choice. The **3-month pack (₹3,660)** is the best value per day and suits a couple, a family, or anyone following the full 3-month course. Delivery is ₹100 in Kerala and ₹200 across India.
+    seo: { title: 'Naikurana Price and Packs: Which One to Choose?', description: 'Compare the 1-month and 3-month Naikurana packs, the price per day and delivery, and pick the right one for you or your family.' },
+    body_md: `**Quick answer:** If you are new to Naikurana, start with the **1-month pack (₹1,300)**. The **3-month pack (₹3,660)** is the best value per day and suits a couple, a family, or anyone following the full 3-month course. Delivery is ₹100 in Kerala and ₹200 across India.
 
 | Pack | Price | Best for |
 |---|---|---|
-| 15-Day Pack | ₹700 | Trying it for the first time |
 | 1 Month Pack | ₹1,300 | One person, one month |
-| 45-Day Pack | ₹1,900 | A couple, or a longer routine |
 | 3 Month Pack | ₹3,660 | A family, or the full 3-month course (best value) |
 
 ## What does Naikurana cost per day?
 Naikurana is taken twice a day, morning and night. Looking at the price per day for one person:
 
-- 15-day pack: about **₹47 a day**
 - 1-month pack: about **₹43 a day**
-- 45-day pack: about **₹42 a day**
 - 3-month pack: about **₹41 a day**
 
 So the bigger the pack, the lower the daily cost, and you also pay delivery fewer times. See the full table on [compare packs](/shop/compare-packs).
 
-## Which pack is best for a first try?
-The **15-day pack** is made for first-timers. It lets you settle into the routine (a warm cup in the morning on an empty stomach and another at night) and see how it fits your day, without a big spend. Many families start here and move to the 3-month pack once it becomes a habit.
+## Which pack should a first-time buyer choose?
+The **1-month pack** gives one person a full month to settle into the routine: a warm cup in the morning on an empty stomach and another at night. If you already know you want to follow the full course, go straight to the 3-month pack and pay less per day.
 
 ## Which pack is right for a couple or a family?
 Naikurana is a health drink for the whole family, except pregnant women and breastfeeding mothers. Younger family members take one-fourth of the adult serving.
 
-- **A couple:** the 45-day pack, or the 3-month pack if you both take it daily.
+- **A couple:** the 3-month pack, which lasts two people about 45 days.
 - **Parents and elders at home:** the 3-month pack works out cheapest per cup.
 - **Sending it to family in another state:** any pack, delivered across India for ₹200.
 
@@ -180,8 +176,8 @@ Ready to start? Choose your pack on the [Naikurana shop page](/shop/naikurana). 
 
 If you take prescribed tablets, have a long-term health condition, or are pregnant or breastfeeding, speak with your doctor before adding any herbal food supplement.`,
     faqs: [
-      { q: 'What is the price of Naikurana?', a: 'The 15-day pack is ₹700, the 1-month pack ₹1,300, the 45-day pack ₹1,900 and the 3-month pack ₹3,660. Delivery is ₹100 in Kerala and ₹200 across India.' },
-      { q: 'Which Naikurana pack should I buy first?', a: 'Start with the 15-day pack to settle into the routine. Move to the 1-month or 3-month pack once it becomes a daily habit.' },
+      { q: 'What is the price of Naikurana?', a: 'The 1-month pack is ₹1,300 and the 3-month pack is ₹3,660. Delivery is ₹100 in Kerala and ₹200 across India.' },
+      { q: 'Which Naikurana pack should I buy first?', a: 'Start with the 1-month pack to settle into the routine, or choose the 3-month pack for the full course at the lowest price per day.' },
       { q: 'Which pack is best value?', a: 'The 3-month pack has the lowest price per day, about ₹41 for one person, and you pay delivery only once.' },
       { q: 'Can I pay by UPI?', a: 'Yes. You can pay by UPI, card or net banking at checkout.' },
     ],
@@ -242,7 +238,7 @@ Whole-seed powder keeps the seed's natural protein and fibre and is taken like a
 This checklist is about product quality. It does not compare health effects or make claims about any condition.
 
 ## Where Naikurana fits
-Naikurana by JJ Herbals passes all seven checks: our own farm in Kannur, de-haired seed, L-DOPA tested per batch, published lab reports, FSSAI licence, a plain ingredient list and a family you can call. Start with the [15-day pack](/shop/naikurana), see our [7 checks in detail](/real-naikurana), or book a [₹100 doctor call](/consult).
+Naikurana by JJ Herbals passes all seven checks: our own farm in Kannur, de-haired seed, L-DOPA tested per batch, published lab reports, FSSAI licence, a plain ingredient list and a family you can call. Start with the [1-month pack](/shop/naikurana), see our [7 checks in detail](/real-naikurana), or book a [₹100 doctor call](/consult).
 
 If you take prescribed tablets, have a long-term health condition, or are pregnant or breastfeeding, speak with your doctor before adding any herbal food supplement.`,
     faqs: [
@@ -293,7 +289,7 @@ The traditional way is still the simplest: a warm cup in the morning on an empty
 This article shares names, culture and farming. It makes no claim about any health condition.
 
 ## Where Naikurana fits
-If the vine from your childhood stories makes you curious, start with the [15-day pack](/shop/naikurana) from our farm in Kannur. Have a question first? Book a private [₹100 doctor call](/consult) in Malayalam or English.
+If the vine from your childhood stories makes you curious, start with the [1-month pack](/shop/naikurana) from our farm in Kannur. Have a question first? Book a private [₹100 doctor call](/consult) in Malayalam or English.
 
 If you take prescribed tablets, have a long-term health condition, or are pregnant or breastfeeding, speak with your doctor before adding any herbal food supplement.`,
     faqs: [
@@ -364,7 +360,7 @@ Keep the pack in a cool, dry place, away from sunlight and the stove. Always clo
 This is a simple serving guide. How people feel varies with food habits, exercise and lifestyle, and we make no claim about any health condition.
 
 ## Where Naikurana fits
-Naikurana comes from our own farm in Kannur, de-haired, sun-dried and lab-tested. Start with the [15-day pack](/shop/naikurana?pack=NKR-015) to build the morning and night habit, or book a private [₹100 doctor call](/consult) to ask how it fits your family.
+Naikurana comes from our own farm in Kannur, de-haired, sun-dried and lab-tested. Start with the [1-month pack](/shop/naikurana?pack=NKR-030) to build the morning and night habit, or book a private [₹100 doctor call](/consult) to ask how it fits your family.
 
 If you take prescribed tablets, have a long-term health condition, or are pregnant or breastfeeding, speak with your doctor before adding any herbal food supplement.`,
     faqs: [

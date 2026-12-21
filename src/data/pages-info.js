@@ -36,14 +36,14 @@ export const INFO_PAGES = [
         { q: 'What if I miss a dose?', a: 'Just take the next one at the usual time. Don\'t double up.' },
         { q: 'Can I take it with tea or coffee?', a: '[CLIENT TO CONFIRM].' },
         { q: 'Can I mix it with juice?', a: '[CLIENT TO CONFIRM].' } ] },
-      { type: 'cta_band', heading: 'Ready for your first cup?', text: 'Start with 15 days, or take the 3-month course.', primary: shop, secondary: L('Ask a doctor · ₹100', '/consult') },
+      { type: 'cta_band', heading: 'Ready for your first cup?', text: 'Start with 1 month, or take the 3-month course.', primary: shop, secondary: L('Ask a doctor · ₹100', '/consult') },
     ],
   },
 
   // ─────────────────────────── Product page (top section is built from the Products module) ───────────────────────────
   {
     slug: 'shop/naikurana', template: 'product', status: 'published', system: true, page_code: 'PDP', title: 'Shop: Naikurana',
-    seo: { title: 'Buy Naikurana Powder Online | From Our Farm, from ₹700', keyword: 'buy naikurana', description: 'Buy Naikurana from our own farm in Kannur, Kerala. 15-day, 1-month, 45-day and 3-month packs. Pay by UPI. Delivery across India.' },
+    seo: { title: 'Buy Naikurana Powder Online | From Our Farm, from ₹1,300', keyword: 'buy naikurana', description: 'Buy Naikurana from our own farm in Kannur, Kerala. 1-month and 3-month packs. Pay by UPI. Delivery across India.' },
     blocks: [
       { type: 'proof_rail' },
       { type: 'family', heading: "Who it's for" },
@@ -67,7 +67,7 @@ export const INFO_PAGES = [
   },
   {
     slug: 'shop', template: 'info', status: 'published', system: true, page_code: 'PRD', title: 'Products',
-    seo: { title: 'Naikurana Products: Herbal Drink Packs, Gifts and Delivery', keyword: 'naikurana products', description: 'All Naikurana products in one place: the herbal health drink in 15-day to 3-month packs, gift packs, and delivery outside India.' },
+    seo: { title: 'Naikurana Products: Herbal Drink Packs, Gifts and Delivery', keyword: 'naikurana products', description: 'All Naikurana products in one place: the herbal health drink in 1-month to 3-month packs, gift packs, and delivery outside India.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Products', h1: 'Naikurana Products', intro: 'One honest product, made from the seeds we grow on our own farm in Kannur. Choose the pack that suits your family.', primary: L('See Naikurana', '/shop/naikurana'), secondary: L('Compare packs', '/shop/compare-packs') },
       { type: 'product_card', heading: 'Naikurana herbal health drink', sub: 'De-haired, processed Naikurana seed powder. Two warm cups a day, in milk or warm water.', default_sku: 'NKR-090' },
@@ -83,7 +83,7 @@ export const INFO_PAGES = [
   },
   {
     slug: 'shop/compare-packs', template: 'info', status: 'published', system: true, page_code: 'CMP', title: 'Compare packs',
-    seo: { title: 'Naikurana Price: Compare Packs and Price per Day', keyword: 'naikurana price', description: 'Compare Naikurana packs: 15 days, 1 month, 45 days and 3 months. Price per day, best for, and a family calculator.' },
+    seo: { title: 'Naikurana Price: Compare Packs and Price per Day', keyword: 'naikurana price', description: 'Compare Naikurana packs: 1 month and 3 months. Price per day, best for, and a family calculator.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Shop', h1: 'Compare Naikurana Packs', intro: 'Price per day, who each pack suits, and how much your family needs.', primary: shop },
       { type: 'compare', heading: 'All packs side by side', calculator: true },
@@ -455,13 +455,11 @@ const lp = (slug, code, title, h1, intro, sku, extra = []) => ({
 });
 
 export const LANDING_PAGES = [
-  lp('sample', 'SMP', 'Try Naikurana for 15 Days – ₹700 Sample Box', "Try our farm's Naikurana for 15 days.", 'Grown on our own Kerala farm, processed in our own facility, lab-tested. 15-day box, ₹700, delivered to your door.', 'NKR-015', [
-    { type: 'list', heading: 'Why start with 15 days', style: 'tiles', items: [{ text: '**Low commitment.** See if it fits your routine.' }, { text: '**Easy to take.** Two warm cups a day.' }, { text: '**Upgrade and save.** The 3-month pack is the best value per day.' }] }]),
   lp('3-months', 'UPG', 'Naikurana 3-Month Pack – Best Value per Day', 'Three months of Naikurana, at the best price per day.', 'The length of the studies, in one pack. Two warm cups a day for the whole course.', 'NKR-090'),
   lp('from-our-farm', 'FARM', 'Naikurana From Our Own Farm in Kannur', 'From our own farm in Kannur, to your cup.', 'We grow it, de-hair it, test it and pack it ourselves. Meet the family behind Naikurana.', 'NKR-030', [
     { type: 'video', heading: 'Our farm', file: '/img/farm-mist.mp4', poster: 'farm-mist-poster', title: 'Our Naikurana farm in Kannur', transcript: 'Morning mist over the Naikurana vines at our farm in Kannur.' }]),
   lp('gift-from-home', 'GCC', 'Send Naikurana Home – A Gift From the Gulf', 'Living abroad? Send health home.', 'Order a box for your parents in India. Free gift note. Delivered anywhere in India.', 'NKR-030'),
-  lp('not-the-pod', 'ITCH', 'Naikurana Without the Itch – De-Haired Seed', "No itch. We've already dealt with the pod.", 'The pod hairs are what make Naikurana itch. We remove them carefully, so only the clean seed reaches your cup.', 'NKR-015'),
-  lp('ask-a-doctor', 'DOC', 'Ask an Ayurvedic Doctor – ₹100 Private Call', 'Not sure yet? Ask our doctor first.', 'A private ₹100 call with a BAMS doctor, credited to your first order.', 'NKR-015', [
+  lp('not-the-pod', 'ITCH', 'Naikurana Without the Itch – De-Haired Seed', "No itch. We've already dealt with the pod.", 'The pod hairs are what make Naikurana itch. We remove them carefully, so only the clean seed reaches your cup.', 'NKR-030'),
+  lp('ask-a-doctor', 'DOC', 'Ask an Ayurvedic Doctor – ₹100 Private Call', 'Not sure yet? Ask our doctor first.', 'A private ₹100 call with a BAMS doctor, credited to your first order.', 'NKR-030', [
     { type: 'cta_band', heading: 'Book a private call', text: '₹100, credited to your first order.', primary: L('Book a consultation', '/consult/book') }]),
 ];

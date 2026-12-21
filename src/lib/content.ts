@@ -70,9 +70,7 @@ export const DETAIL_KEYS: [string, string][] = [['ingredients', 'Ingredients'], 
 export interface Product { id?: string; slug: string; name: string; subtitle: string; category_line: string; description: string; details: Record<string, unknown>; images: string[] }
 
 const SEED_VARIANTS: Variant[] = [
-  ['NKR-015', '15-Day Pack', '15 days', 15, 70000, 'Start here', 'Trying it for the first time', 1],
   ['NKR-030', '1 Month Pack', '1 month', 30, 130000, null, 'One person, one month', 2],
-  ['NKR-045', '45-Day Pack', '45 days', 45, 190000, null, 'A couple, or a longer routine', 3],
   ['NKR-090', '3 Month Pack', '3 months', 90, 366000, 'Best value', 'A family, or the full 3-month course', 4],
 ].map(([sku, label, short, days, price, badge, best, sort]) => ({
   sku, label, short, days, servings: (days as number) * 2, price_paise: price, badge, best_for: best, gst_rate_bp: 1200, stock: 100, low_stock_threshold: 20, track_stock: false, active: true, sort,

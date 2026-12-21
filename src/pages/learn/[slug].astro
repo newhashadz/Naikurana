@@ -48,6 +48,6 @@ const words = mdText(body).split(' ').length;
   {(a.sources || []).length > 0 && <Block b={{ type: 'sources', items: a.sources }} s={s} />}
   <div class="blk"><div class="wrap narrow"><p class="foot">{s.site.disclaimer}</p></div></div>
  </article>
- <Block b={{ type: 'cta_band', heading: 'Try Naikurana from our farm', text: 'Start with the 15-day pack, or take the 3-month course.', primary: { label: 'Shop now', url: '/shop/naikurana' }, secondary: { label: 'Ask on WhatsApp', url: 'wa:BLOG' } }} s={s} />
+ <Block b={{ type: 'cta_band', heading: 'Try Naikurana from our farm', text: 'Start with the 1-month pack, or take the 3-month course.', primary: { label: 'Shop now', url: '/shop/naikurana' }, secondary: { label: 'Ask on WhatsApp', url: 'wa:BLOG' } }} s={s} />
  {more.length > 0 && <Block b={{ type: 'related', heading: 'More to read', items: [...(a.related_page ? [{ title: 'Related guide', text: 'Read the full page on this topic.', url: a.related_page }] : []), ...more.map((m) => ({ title: m.title, text: m.excerpt, url: `/learn/${m.slug}` }))].slice(0, 3) }} s={s} />}
 </Site>

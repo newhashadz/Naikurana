@@ -113,7 +113,7 @@ export const CORE_PAGES = [
         { q: 'Is it only for men?', a: 'No. Women, elderly parents and children (one-fourth serving) take it too. See the page for each person above.' },
         { q: 'Do I need to change my diet?', a: 'There is no strict diet (pathyam). The only exception is when you take it for sperm count, motility or morphology: then follow our [food guidance](/benefits/male-fertility#food-guidance).' },
       ] },
-      { type: 'cta_band', heading: 'Choose your pack', text: 'Start with 15 days, or take the 3-month course the studies used.', primary: L('Choose your pack', '/shop/naikurana'), secondary: wa('BEN') },
+      { type: 'cta_band', heading: 'Choose your pack', text: 'Start with 1 month, or take the 3-month course the studies used.', primary: L('Choose your pack', '/shop/naikurana'), secondary: wa('BEN') },
     ],
   },
 
