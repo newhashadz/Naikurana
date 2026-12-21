@@ -1,7 +1,8 @@
 // Scheduled blog writer API (used by the Claude scheduled task that writes articles three times a week).
-// It can only read the topic queue and save NEW articles in review: nothing else. Every article goes through the
-// same banned-word check as the editor; clean ones are scheduled 48 hours ahead (time for a human to stop it),
-// anything with sensitive wording waits for a person to approve.
+// It can read the topic queue, save NEW articles and publish its own AI articles: nothing else. Every article goes
+// through the same banned-word check as the editor; anything with a banned word is refused (422). Since 21 Dec 2026
+// the owner (Ewin) runs the blog fully automatic: clean articles, sensitive ones included, go live at once and the
+// owner monitors and archives in admin if needed.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { requireDb } from './db';
 import { getSettings } from './settings';
@@ -9,6 +10,7 @@ import { check, terms } from './compliance';
 import { slugify } from './util';
 import { CATEGORIES } from './articles';
 import { pickCover } from './aiblog';
+import { afterPublish } from './publish';
 
 export async function writerAuthorized(req: Request) {
   const st = await getSettings();
@@ -71,15 +73,35 @@ export async function writerSave(b: In) {
   const keyword = s(b.keyword, 120) || null;
   const [kw] = keyword ? await sql<any[]>`select compliance from seo_keywords where lower(keyword) = lower(${keyword})` : [];
   const sensitive = comp.review.length > 0 || kw?.compliance === 'high';
-  const publishAt = sensitive ? null : new Date(Date.now() + 48 * 3600_000);
   const category = CATEGORIES.includes(b.category || '') ? b.category! : 'Family';
   const cover = await pickCover(category);
   const tags = (Array.isArray(b.tags) ? b.tags : []).map((t) => s(t, 40)).filter(Boolean).slice(0, 5);
   const [a] = await sql<{ id: string }[]>`insert into articles (slug, title, excerpt, category, tags, body_md, faqs, sources, related_page, target_keyword, seo, status, origin, requires_legal_review, publish_at, reviewed_by, updated_by, cover_media_id)
     values (${slug}, ${title}, ${excerpt}, ${category}, ${tags}, ${body}, ${sql.json(faqs)}, ${sql.json(sources)}, ${s(b.related_page, 200) || null}, ${keyword},
-      ${sql.json({ title: s(b.seo_title, 70), description: s(b.seo_description, 170), keyword })}, 'in_review', 'ai', ${sensitive}, ${publishAt},
-      ${publishAt ? 'Naikurana editorial (auto, 48h hold)' : null}, 'Scheduled writer', ${cover}) returning id`;
+      ${sql.json({ title: s(b.seo_title, 70), description: s(b.seo_description, 170), keyword })}, 'published', 'ai', ${sensitive}, null,
+      'Naikurana editorial (auto)', 'Scheduled writer', ${cover}) returning id`;
+  await sql`update articles set published_at = now() where id = ${a.id}`;
   if (b.topic_id && /^[0-9a-f-]{36}$/i.test(b.topic_id)) await sql`update ai_blog_topics set status = 'done', article_id = ${a.id}, done_at = now(), error = null where id = ${b.topic_id}`;
   if (keyword) await sql`update seo_keywords set status = 'written', target_url = ${'/learn/' + slug}, updated_at = now() where lower(keyword) = lower(${keyword})`;
-  return { ...out, ok: true, id: a.id, slug, url: `/learn/${slug}`, publish_at: publishAt, needs_review: sensitive ? (comp.review.length ? comp.review : ['sensitive keyword']) : [] };
+  await afterPublish(['article:' + slug, 'articles'], ['/learn/' + slug, '/learn']);
+  return { ...out, ok: true, id: a.id, slug, url: `/learn/${slug}`, status: 'published', published_at: new Date().toISOString(),
+    sensitive_words: sensitive ? (comp.review.length ? comp.review : ['sensitive keyword']) : [] };
+}
+
+/** POST {"action":"publish_pending"}: publishes every AI article still waiting (in_review or draft) that passes the
+ *  banned-word check. Articles a person wrote, and archived ones, are never touched. */
+export async function writerPublishPending() {
+  const sql = requireDb();
+  const rows = await sql<any[]>`select * from articles where origin = 'ai' and status in ('in_review','draft')`;
+  const published: string[] = [], held: { url: string; blocked: string[] }[] = [];
+  for (const a of rows) {
+    const d = a.draft ? { ...a, ...a.draft } : a;
+    const comp = await check({ title: d.title, body: d.body_md, faqs: d.faqs, excerpt: d.excerpt });
+    if (comp.blocked.length) { held.push({ url: '/learn/' + a.slug, blocked: comp.blocked.map((x) => x.term) }); continue; }
+    await sql`update articles set status = 'published', publish_at = null, published_at = coalesce(published_at, now()), updated_at = now(),
+      reviewed_by = coalesce(reviewed_by, 'Naikurana editorial (auto)') where id = ${a.id}`;
+    published.push(a.slug);
+  }
+  if (published.length) await afterPublish([...published.map((s) => 'article:' + s), 'articles'], [...published.map((s) => '/learn/' + s), '/learn']);
+  return { ok: true, published: published.map((s) => '/learn/' + s), held };
 }
