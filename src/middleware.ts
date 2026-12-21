@@ -2,6 +2,8 @@ import { defineMiddleware } from 'astro:middleware';
 import { safeRead, db } from './lib/db';
 import { getSession, needsMfaStep, mustEnrollMfa, can } from './lib/auth';
 import { isProd } from './lib/env';
+import { clientIp } from './lib/ratelimit';
+import { isProbe, strike, isBlocked } from './lib/shield';
 
 // Security headers for every response (CSP allows only our own scripts plus Razorpay Checkout and YouTube embeds).
 function securityHeaders(h: Headers, admin: boolean) {
@@ -36,6 +38,12 @@ async function redirects() {
 }
 export const clearRedirectCache = () => { redirectCache = null; };
 
+const plain = (body: string, status: number) => {
+  const h = new Headers({ 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
+  securityHeaders(h, false);
+  return new Response(body, { status, headers: h });
+};
+
 const ADMIN_OPEN = ['/admin/login', '/admin/logout'];
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -43,6 +51,16 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   const url = ctx.url;
   const path = url.pathname;
   const isAdmin = path === '/admin' || path.startsWith('/admin/') || path.startsWith('/api/admin/');
+
+  // Bot shield: scanner probes get a tiny 404 (no page render, no database work); IPs that keep probing are
+  // blocked from /admin and /api for an hour. Overlong URLs are refused outright.
+  const ip = clientIp(ctx.request);
+  if (path.length > 2048 || url.search.length > 4096) return plain('URI too long', 414);
+  if (isProbe(path)) {
+    if (strike(ip)) console.warn(`[shield] blocked ${ip} for 1 hour after repeated probes (last: ${path.slice(0, 120)})`);
+    return plain('Not found', 404);
+  }
+  if ((isAdmin || path.startsWith('/api/')) && !path.startsWith('/api/webhooks/') && isBlocked(ip)) return plain('Forbidden', 403);
 
   // Same-origin check for every unsafe request except signed webhooks/cron (they carry their own HMAC/secret).
   if (UNSAFE.has(ctx.request.method) && !path.startsWith('/api/webhooks/') && !path.startsWith('/api/cron/')) {
