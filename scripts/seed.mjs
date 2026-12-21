@@ -94,7 +94,7 @@ const [prod] = await sql`insert into products (slug, name, subtitle, category_li
   on conflict (slug) do update set slug = excluded.slug returning id`;
 const packs = [
   ['NKR-030', '1 Month Pack', '1 month', 30, 130000, null, 'One person, one month', 2],
-  ['NKR-090', '3 Month Pack', '3 months', 90, 366000, 'Best value', 'A family, or the full 3-month course', 4],
+  ['NKR-090', '3 Month Pack', '3 months', 90, 360000, 'Best value', 'A family, or the full 3-month course', 4],
 ];
 for (const [sku, label, short, days, price, badge, best, sort] of packs) {
   await sql`insert into product_variants (product_id, sku, label, short, days, servings, price_paise, badge, best_for, sort, stock, gst_rate_bp)
@@ -114,7 +114,7 @@ await sql`insert into coupons (code, description, kind, value, min_order_paise, 
 // ── Site furniture ──
 if ((await sql`select count(*)::int c from announcements`)[0].c === 0) {
   await sql`insert into announcements (text, link, sort) values
-    ('Herbal food supplement from our own farm in Kannur. Delivery ₹100 in Kerala, ₹200 across India.', '/shop/naikurana', 1),
+    ('Herbal food supplement from our own farm in Kannur. Free delivery in Kerala, ₹100 for the rest of India.', '/shop/naikurana', 1),
     ('For the whole family: men, women, elders and children (one-fourth serving).', '/benefits', 2),
     ('Pay easily with UPI.', '/shop/naikurana', 3)`;
 }

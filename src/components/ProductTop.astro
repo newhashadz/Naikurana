@@ -1,6 +1,7 @@
 ---
 import Icon from './Icon.astro';
 import PackForm from './PackForm.astro';
+import { deliveryLine } from '../lib/shipping';
 import { img } from '../lib/media';
 import { DETAIL_KEYS, type Product, type Variant } from '../lib/content';
 import type { Settings } from '../lib/settings';
@@ -23,7 +24,7 @@ const imgs = (await Promise.all(refs.map((r) => img(r)))).filter(Boolean);
     <h1>{product.name}</h1>
     <p class="subt">{product.subtitle}</p>
     {rating && rating.n >= 5 && <p class="foot"><span class="stars" style="display:inline-flex;vertical-align:-3px"><Icon name="star" /></span> {rating.avg.toFixed(1)} from {rating.n} verified reviews</p>}
-    <PackForm variants={variants} whatsapp={s.site.whatsapp} image={false} qty buyNow waCode="PDP" shipNote={`Delivery ₹${s.shipping.kerala_paise / 100} in Kerala, ₹${s.shipping.india_paise / 100} across India. Dispatched in ${s.shipping.dispatch_days}.`} />
+    <PackForm variants={variants} whatsapp={s.site.whatsapp} image={false} qty buyNow waCode="PDP" shipNote={`${deliveryLine(s.shipping)} Dispatched in ${s.shipping.dispatch_days}.`} />
     <form class="field" style="margin-top:22px" data-ajax action="/api/pincode" method="post">
      <label for="pin">Check delivery to your PIN code</label>
      <div class="pin"><input class="inp" id="pin" name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit PIN code" required /><button class="btn b-line" type="submit">Check</button></div>

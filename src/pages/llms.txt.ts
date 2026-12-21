@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { deliveryLine } from '../lib/shipping';
 import { siteUrl } from '../lib/env';
 import { listPublishedPages, getArticles, getCatalog } from '../lib/content';
 import { getSettings } from '../lib/settings';
@@ -16,7 +17,7 @@ Key facts:
 - Maker: ${s.site.legal_entity}, ${s.site.address}. FSSAI licence ${s.site.fssai}. Founders: ${s.site.founders}.
 - How to take: twice a day, morning on an empty stomach and at night after dinner, in boiled milk, diluted milk or warm water. Children take one-fourth of the adult serving. Not for pregnant women or breastfeeding mothers.
 - Lab results (batches K2038, K2039): natural L-DOPA 3.61 to 4.88%; about 37 g protein and 19 g fibre per 100 g.
-- Packs: ${variants.filter((v) => v.active).map((v) => `${v.label} ${rupees(v.price_paise)}`).join('; ')}. Delivery ₹${s.shipping.kerala_paise / 100} in Kerala, ₹${s.shipping.india_paise / 100} across India.
+- Packs: ${variants.filter((v) => v.active).map((v) => `${v.label} ${rupees(v.price_paise)}`).join('; ')}. ${deliveryLine(s.shipping)}
 - Contact: WhatsApp ${s.site.phone_display}, ${s.site.email}.
 
 Full text of every public page and article: ${base}/llms-full.txt

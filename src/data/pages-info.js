@@ -59,10 +59,10 @@ export const INFO_PAGES = [
         { q: "What is the children's serving?", a: 'One-fourth of the adult serving.' },
         { q: 'How long until I see results?', a: '[CLIENT TO CONFIRM].' },
         { q: 'Will it itch?', a: 'No. We use only de-haired, processed seeds.' },
-        { q: 'What are the delivery charges?', a: '₹100 in Kerala and ₹200 anywhere else in India, one charge per order.' },
+        { q: 'What are the delivery charges?', a: 'Free in Kerala. ₹100 per order anywhere else in India.' },
         { q: "What if it's damaged in transit?", a: 'Send us a photo within 48 hours of delivery and we replace it or refund you in full. See our [refund policy](/policies/refunds).' },
         { q: 'Is it FSSAI licensed?', a: 'Yes. Our FSSAI licence number is printed on every pack and in the footer of this site.' } ] },
-      { type: 'richtext', heading: 'Delivery, returns and manufacturer', body: '**Delivery:** ₹100 in Kerala, ₹200 across India. Dispatched in 1 to 2 working days. See [shipping](/policies/shipping).\n\n**Returns:** damaged, wrong or expired packs replaced or refunded. See [refunds](/policies/refunds).\n\n**Manufacturer:** JJ Herbals, Mini Industrial Estate, Peruvalathuparamba, Irikkur, Kannur, Kerala 670593.\n\n**Storage:** cool, dry place. Close the box after use.' },
+      { type: 'richtext', heading: 'Delivery, returns and manufacturer', body: '**Delivery:** free in Kerala, ₹100 for the rest of India. Dispatched in 1 to 2 working days. See [shipping](/policies/shipping).\n\n**Returns:** damaged, wrong or expired packs replaced or refunded. See [refunds](/policies/refunds).\n\n**Manufacturer:** JJ Herbals, Mini Industrial Estate, Peruvalathuparamba, Irikkur, Kannur, Kerala 670593.\n\n**Storage:** cool, dry place. Close the box after use.' },
     ],
   },
   {
@@ -165,7 +165,7 @@ export const INFO_PAGES = [
         { q: 'Is there a pathyam?', a: 'No strict diet, except when taken for sperm health: see the [food guidance](/benefits/male-fertility#food-guidance).' },
         { q: 'Does lifestyle matter?', a: 'Yes. Results depend on food habits, exercise, clothing and routine.' } ] },
       { type: 'faq', heading: 'Orders, delivery and payment', items: [
-        { q: 'What are the delivery charges?', a: '₹100 in Kerala, ₹200 anywhere else in India.' },
+        { q: 'What are the delivery charges?', a: 'Free in Kerala, ₹100 per order anywhere else in India.' },
         { q: 'How can I pay?', a: 'UPI first, plus cards and net banking, all through Razorpay.' },
         { q: 'My payment failed but money was taken.', a: 'It is refunded automatically in 5 to 7 working days. Contact us if you don\'t see it.' },
         { q: 'Can I order from abroad?', a: 'We deliver within India. See [order from abroad](/international) to send a pack home.' } ] },
@@ -335,8 +335,8 @@ We deliver to addresses **within India**. For delivery outside India, contact us
 
 ## Delivery charges
 One charge per order, including GST:
-- **₹100** for addresses in Kerala
-- **₹200** for addresses anywhere else in India
+- **Free** for addresses in Kerala
+- **₹100** for addresses anywhere else in India
 
 The charge is shown at checkout before you pay.
 
@@ -449,7 +449,7 @@ const lp = (slug, code, title, h1, intro, sku, extra = []) => ({
     { type: 'faq', items: [
       { q: 'Who can take it?', a: 'Men, women, elderly parents and children (one-fourth serving). Not for pregnant women or breastfeeding mothers.' },
       { q: 'How do I take it?', a: 'Twice a day, in boiled milk, diluted milk or warm water.' },
-      { q: 'What does delivery cost?', a: '₹100 in Kerala, ₹200 across India.' } ] },
+      { q: 'What does delivery cost?', a: 'Free in Kerala, ₹100 for the rest of India.' } ] },
     { type: 'cta_band', heading: 'From our farm to your home', primary: L('Order now', `/checkout?sku=${sku}&src=lp-${slug}`), secondary: wa(code) },
   ],
 });
