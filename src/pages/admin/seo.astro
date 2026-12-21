@@ -7,6 +7,7 @@ import { seoAudit } from '../../lib/seoaudit';
 import { indexNow } from '../../lib/publish';
 import { getSettings } from '../../lib/settings';
 import { isProd, siteUrl, env } from '../../lib/env';
+import { readSecrets, saveSecrets, rankSync, rankReport } from '../../lib/ranksync';
 const s = guard(Astro, 'seo.edit'); if (s instanceof Response) return s;
 const sql = requireDb();
 const fd = await postForm(Astro, s); if (fd instanceof Response) return fd;
@@ -17,6 +18,27 @@ if (fd && f(fd, 'action') === 'indexnow') {
   await audit(actor(s), 'indexnow_all', 'seo', null, undefined, r, ip(Astro));
   return done(Astro, '/admin/seo', (r as any).skipped ? 'IndexNow is not set up yet (add a key in Settings → Analytics, live site only).' : (r as any).ok ? 'All pages sent to Bing and other IndexNow search engines.' : 'IndexNow did not accept the list. Check the key.', (r as any).ok ? 'ok' : 'err');
 }
+if (fd && f(fd, 'action') === 'connect_ranks') {
+  if (s.user.role !== 'owner') return done(Astro, '/admin/seo#ranks', 'Only the owner can connect ranking data.', 'err');
+  const cur = await readSecrets();
+  const bing = String(fd.get('bing_api_key') || '').trim(), gsc = String(fd.get('gsc_service_account') || '').trim(), prop = String(fd.get('gsc_property') || '').trim();
+  if (gsc) { try { const j = JSON.parse(gsc); if (!j.client_email || !j.private_key) throw 0; } catch { return done(Astro, '/admin/seo#ranks', 'The Google key must be the whole JSON file of a service account.', 'err'); } }
+  if (bing && !/^[A-Za-z0-9]{20,64}$/.test(bing)) return done(Astro, '/admin/seo#ranks', 'That does not look like a Bing API key.', 'err');
+  const next = { ...cur, ...(bing ? { bing_api_key: bing } : {}), ...(gsc ? { gsc_service_account: gsc } : {}), ...(prop ? { gsc_property: prop } : {}) };
+  if (fd.get('clear_bing')) delete next.bing_api_key;
+  if (fd.get('clear_gsc')) delete next.gsc_service_account;
+  await saveSecrets(next, s.user.email);
+  await audit(actor(s), 'seo_connect_ranks', 'seo', null, undefined, { bing: !!next.bing_api_key, google: !!next.gsc_service_account }, ip(Astro));
+  const r = await rankSync(true);
+  return done(Astro, '/admin/seo#ranks', `Saved. Google: ${typeof r.google === 'string' ? r.google : (r.google as any).rows + ' rows'}. Bing: ${typeof r.bing === 'string' ? r.bing : (r.bing as any).rows + ' rows'}.`);
+}
+if (fd && f(fd, 'action') === 'rank_sync') {
+  const r = await rankSync(true);
+  return done(Astro, '/admin/seo#ranks', `Rankings refreshed. Google: ${typeof r.google === 'string' ? r.google : (r.google as any).rows + ' rows'}. Bing: ${typeof r.bing === 'string' ? r.bing : (r.bing as any).rows + ' rows'}.`);
+}
+const sec = await readSecrets();
+const gEmail = (() => { try { return sec.gsc_service_account ? JSON.parse(sec.gsc_service_account).client_email : ''; } catch { return ''; } })();
+const ranks = await rankReport();
 const { issues, score, counts } = await seoAudit();
 const st = await getSettings();
 const indexing = isProd() || env('ALLOW_INDEXING') === '1';
@@ -60,6 +82,23 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '�
   <div class="tw"><table class="t"><thead><tr><th></th><th>Page</th><th>Issue</th><th></th></tr></thead><tbody>
    {issues.sort((a, b) => (a.level === b.level ? 0 : a.level === 'bad' ? -1 : 1)).map((i) => <tr><td><span class="pill" style={i.level === 'bad' ? 'background:#fde8e6;color:var(--red)' : 'background:#fff4dc;color:var(--amber)'}>{i.level === 'bad' ? 'Fix' : 'Improve'}</span></td><td><b>{i.title}</b><br /><small class="muted">{i.path}</small></td><td>{i.msg}</td><td><a class="btn ghost sm" href={i.edit}>Edit</a></td></tr>)}
   </tbody></table></div>}</section>
+ <section class="card" id="ranks"><h2>Rankings (Google and Bing)</h2>
+  <p class="muted">Updated by itself once a day. New searches where we already show at position 4 to 20 are added to the keyword plan, and the scheduled writer strengthens those pages first. Last update: {ranks.last_sync ? new Date(ranks.last_sync).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'never'}.</p>
+  {ranks.top.length === 0 ? <p class="muted">No ranking data yet. Connect Google and Bing below (one time).</p> :
+   <div class="tw"><table class="t"><thead><tr><th>Keyword</th><th class="right">Position</th><th class="right">Clicks (28 d)</th><th class="right">Impressions</th><th>Page</th></tr></thead><tbody>
+    {ranks.top.map((k: any) => <tr><td><b>{k.keyword}</b> <small class="muted">{k.priority}</small></td><td class="right">{Number(k.position).toFixed(1)}</td><td class="right">{k.clicks_28d ?? 0}</td><td class="right">{k.impressions_28d ?? 0}</td><td><small class="muted">{k.target_url}</small></td></tr>)}
+   </tbody></table></div>}
+  {ranks.movement.length > 0 && <><h2 style="margin-top:16px">Moved this week (Google)</h2><table class="t"><tbody>{ranks.movement.map((m: any) => <tr><td>{m.query}</td><td class="right">{Number(m.before).toFixed(1)} → <b>{Number(m.now).toFixed(1)}</b></td></tr>)}</tbody></table></>}
+  <details style="margin-top:12px"><summary>Connections: Google {sec.gsc_service_account ? '✓' : '✗'} · Bing {sec.bing_api_key ? '✓' : '✗'}</summary>
+   <form class="f" method="post" style="margin-top:10px"><input type="hidden" name="_csrf" value={s.csrf} />
+    <p class="muted">Bing: Bing Webmaster Tools → Settings (gear) → API access → API key, paste it here. Google: in Google Cloud create a service account, add a JSON key, then in Search Console → Settings → Users and permissions add the service account's email as a Restricted user, and paste the whole JSON file here. Keys are kept on the server only and never shown again.{gEmail && <> Connected Google account: <code>{gEmail}</code></>}</p>
+    <div class="fld"><label>Bing API key</label><input name="bing_api_key" autocomplete="off" placeholder={sec.bing_api_key ? 'saved (leave empty to keep)' : ''} /></div>
+    <div class="fld" style="grid-column:1/-1"><label>Google service account JSON</label><textarea name="gsc_service_account" rows="3" placeholder={sec.gsc_service_account ? 'saved (leave empty to keep)' : '{"type":"service_account", ...}'}></textarea></div>
+    <div class="fld"><label>Search Console property</label><input name="gsc_property" placeholder={sec.gsc_property || base + '/'} /></div>
+    <label class="chk"><input type="checkbox" name="clear_bing" />Remove Bing key</label> <label class="chk"><input type="checkbox" name="clear_gsc" />Remove Google key</label>
+    <div class="acts"><button class="btn sm" name="action" value="connect_ranks">Save and fetch now</button> <button class="btn ghost sm" name="action" value="rank_sync">Refresh rankings now</button></div>
+   </form></details>
+ </section>
  <section class="card"><h2>Sales funnel by source (30 days)</h2>
   <p class="muted">Where buyers drop off. If many reach the product page but few add to cart, improve the product page and offers; if many start checkout but few pay, follow up unpaid checkouts on WhatsApp. Full routine: <a href="/admin/seo/plan">SEO monthly plan</a>.</p>
   {funnel.length === 0 ? <p class="muted">No visits recorded yet.</p> : <div class="tw"><table class="t"><thead><tr><th>Source</th><th class="right">Visitors</th><th class="right">Product page</th><th class="right">Add to cart</th><th class="right">Checkout</th><th class="right">Bought</th><th class="right">WhatsApp</th></tr></thead><tbody>

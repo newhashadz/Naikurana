@@ -145,6 +145,6 @@ export const DEFAULT_SETTINGS = {
     import_collection: 'gallery',
   },
   // Written by the scheduler: when every changed URL was last sent to IndexNow (Bing, ChatGPT search, Yandex...).
-  seo_sync: { indexnow_at: '', backlinks_at: '', writer_token_hash: '' },
+  seo_sync: { indexnow_at: '', backlinks_at: '', writer_token_hash: '', ranks_at: '' },
   merchant: { brand: 'Naikurana', google_category: 'Health & Beauty > Health Care > Fitness & Nutrition > Vitamins & Supplements' },
 };

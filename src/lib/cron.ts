@@ -7,6 +7,7 @@ import { kickAiQueue } from './jobs';
 import { audit } from './audit';
 import { importYoutubeFeed } from './videos';
 import { autoCoverForArticles } from './aiblog';
+import { rankSync } from './ranksync';
 
 const SYS = { id: null, label: 'Scheduler' };
 
@@ -53,6 +54,8 @@ export async function runCron() {
   try { out.covers = await autoCoverForArticles(); } catch (e) { out.covers = (e as Error).message; }
   // 6. Tell Bing / ChatGPT search (IndexNow) about every changed URL, once a day
   try { out.indexnow = await indexNowSync(); } catch (e) { out.indexnow = (e as Error).message; }
+  // Daily rankings from Google Search Console and Bing (when connected in Admin → SEO)
+  try { out.ranks = await rankSync(); } catch (e) { out.ranks = (e as Error).message; }
   try { out.backlinks = await checkBacklinks(); } catch (e) { out.backlinks = (e as Error).message; }
   // 7. AI writer (respects the weekly limit)
   if (st.ai_blog.enabled) { try { await kickAiQueue({ max: 1 }); out.ai = 'started'; } catch (e) { out.ai = (e as Error).message; } }
