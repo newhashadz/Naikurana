@@ -93,9 +93,7 @@ const [prod] = await sql`insert into products (slug, name, subtitle, category_li
     ${sql.json({ ingredients: '[INGREDIENTS]', serving: '[SERVING]', ldopa_per_serving: '[x mg]', servings_per_day: 2, shelf_life: '[SHELF_LIFE]', storage: 'Cool, dry place. Close the box after use.', net_qty: '[NET QTY]' })}, '[HSN]')
   on conflict (slug) do update set slug = excluded.slug returning id`;
 const packs = [
-  ['NKR-015', '15-Day Pack', '15 days', 15, 70000, 'Start here', 'Trying it for the first time', 1],
   ['NKR-030', '1 Month Pack', '1 month', 30, 130000, null, 'One person, one month', 2],
-  ['NKR-045', '45-Day Pack', '45 days', 45, 190000, null, 'A couple, or a longer routine', 3],
   ['NKR-090', '3 Month Pack', '3 months', 90, 366000, 'Best value', 'A family, or the full 3-month course', 4],
 ];
 for (const [sku, label, short, days, price, badge, best, sort] of packs) {
@@ -109,7 +107,7 @@ await sql`insert into batches (batch_no, sku, mfg_date, expiry, ldopa_pct, prote
 
 // ── Offers (Doc 51 §2.3a) ──
 await sql`insert into coupons (code, description, kind, value, min_order_paise, skus, per_phone_limit, active)
-  values ('UPGRADE200', '₹200 off a 1-month or 3-month pack (sample buyers)', 'fixed', 20000, 100000, ${['NKR-030', 'NKR-090']}, 1, true),
+  values ('UPGRADE200', '₹200 off a 1-month or 3-month pack', 'fixed', 20000, 100000, ${['NKR-030', 'NKR-090']}, 1, true),
          ('WELCOME5', '5% off your first order', 'percent', 5, 0, '{}', 1, false)
   on conflict do nothing`;
 
@@ -123,7 +121,7 @@ if ((await sql`select count(*)::int c from announcements`)[0].c === 0) {
 const redirects = [
   ['/what-is-naikurana', '/'], ['/research', '/science/l-dopa-and-dopamine'], ['/safety', '/how-to-use#who-should-not-take'],
   ['/our-farm', '/about#our-farm'], ['/mucuna-pruriens', '/learn/mucuna-pruriens-velvet-bean'],
-  ['/products', '/shop/naikurana'], ['/blog', '/learn'], ['/privacy-policy', '/policies/privacy'], ['/terms', '/policies/terms'],
+  ['/lp/sample', '/shop/naikurana'], ['/products', '/shop/naikurana'], ['/blog', '/learn'], ['/privacy-policy', '/policies/privacy'], ['/terms', '/policies/terms'],
   ['/refund-policy', '/policies/refunds'], ['/shipping-policy', '/policies/shipping'], ['/contact-us', '/contact'], ['/about-us', '/about'],
 ];
 for (const [f, t] of redirects) await sql`insert into redirects (from_path, to_path, code) values (${f}, ${t}, 301) on conflict do nothing`;
@@ -134,7 +132,7 @@ if ((await sql`select count(*)::int c from nudges`)[0].c === 0) {
   await sql`insert into nudges (name, kind, title, body, cta_label, cta_url, trigger, trigger_value, pages, audience, frequency, priority, active) values
    ('Doctor call on benefit pages', 'slidein', 'Have a private question?', 'Talk to our Ayurvedic doctor for ₹100. The fee comes back as a coupon on your first order.', 'Book a call', '/consult/book', 'scroll', 55, '/benefits/*', 'all', 'day', 5, true),
    ('First-visit guide', 'popup', 'Free: Kerala Health Food Guide', '20 foods and habits for energy, strength and family health. We send it on WhatsApp.', 'Send me the guide', '', 'exit', 0, '*', 'new', 'week', 3, true),
-   ('Sample nudge on home', 'toast', 'New to Naikurana?', 'Start with the 15-day pack, ₹700.', 'See the 15-day pack', '/shop/naikurana?pack=NKR-015', 'time', 25, '/', 'new', 'session', 1, true),
+   ('Pack nudge on home', 'toast', 'New to Naikurana?', 'Start with the 1-month pack, or take the 3-month pack for the best price per day.', 'See the packs', '/shop/naikurana', 'time', 25, '/', 'new', 'session', 1, true),
    ('Cart reminder', 'bar', 'Your cart is waiting', 'Finish your order in under a minute. Pay by UPI.', 'Go to checkout', '/checkout', 'cart', 0, '*', 'all', 'session', 10, true)`;
   await sql`update nudges set collect_lead = true where name = 'First-visit guide'`;
 }

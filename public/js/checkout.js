@@ -15,6 +15,7 @@
     if (!items.length) { $('#ol').innerHTML = '<li>Your cart is empty. <a class="lnk-u" href="/shop/naikurana">Choose a pack</a>.</li>'; $('#pay').disabled = true; return null; }
     const r = await fetch('/api/cart/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items, state: f.state.value, pincode: f.pincode.value, coupon, phone: f.phone.value }) });
     const q = await r.json();
+    if (q.gone) { items = items.filter((x) => x.sku !== q.gone); if (window.nkCart) nkCart.set(nkCart.get().filter((x) => x.sku !== q.gone)); const next = await quote(); err(q.error); return next; }
     $('#ol').innerHTML = ''; (q.lines || []).forEach((l) => { const li = document.createElement('li'); li.style.cssText = 'display:flex;justify-content:space-between;gap:10px'; const a = document.createElement('span'); a.textContent = `${l.name} × ${l.qty}`; const b = document.createElement('b'); b.textContent = inr(l.total); li.append(a, b); $('#ol').append(li); });
     $('#st').textContent = inr(q.subtotal || 0); $('#dc').textContent = q.discount ? '−' + inr(q.discount) : '–';
     $('#sh').textContent = f.state.value ? (q.ok ? (q.shipping ? inr(q.shipping) : 'Free') : '–') : 'Enter state'; $('#tt').textContent = inr(q.total || q.subtotal || 0);
