@@ -11,6 +11,7 @@ import { slugify } from './util';
 import { CATEGORIES } from './articles';
 import { pickCover } from './aiblog';
 import { afterPublish } from './publish';
+import { rankReport } from './ranksync';
 
 export async function writerAuthorized(req: Request) {
   const st = await getSettings();
@@ -36,6 +37,7 @@ export async function writerContext() {
     topic: topic || null, queued, planned_keywords: planned, pages, articles, categories: CATEGORIES,
     banned: { never_use: t.filter(([, k]) => k === 'block').map(([w]) => w), general_wellbeing_only: t.filter(([, k]) => k === 'review').map(([w]) => w) },
     product: { dosage: st.dosage, voice: st.ai_blog.voice },
+    rankings: await rankReport().catch(() => null),
   };
 }
 
@@ -104,4 +106,24 @@ export async function writerPublishPending() {
   }
   if (published.length) await afterPublish([...published.map((s) => 'article:' + s), 'articles'], [...published.map((s) => '/learn/' + s), '/learn']);
   return { ok: true, published: published.map((s) => '/learn/' + s), held };
+}
+
+/** POST {"action":"refresh_article", slug, body_md?, faqs?, title?, excerpt?, seo_title?, seo_description?}: improves an
+ *  article the writer made (origin 'ai') that ranks at 4-20, so it climbs to the top 3. Articles a person wrote are never
+ *  touched. Same banned-word check as new articles. */
+export async function writerRefresh(b: { slug?: string; title?: string; excerpt?: string; body_md?: string; faqs?: { q: string; a: string }[]; seo_title?: string; seo_description?: string }) {
+  const sql = requireDb();
+  const s = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\u0000/g, '').trim().slice(0, n) : '');
+  const [a] = await sql<any[]>`select * from articles where slug = ${s(b.slug, 120)} and origin = 'ai' and status = 'published'`;
+  if (!a) throw new Error('Only published articles written by the scheduled writer can be refreshed.');
+  const title = s(b.title, 140) || a.title, excerpt = s(b.excerpt, 300) || a.excerpt, body = s(b.body_md, 60_000) || a.body_md;
+  if (body.split(/\s+/).length < 500) throw new Error('Article too short: at least 500 words.');
+  if (!/^\*\*Quick answer:?\*\*/i.test(body)) throw new Error('body_md must start with **Quick answer:**');
+  const faqs = Array.isArray(b.faqs) && b.faqs.length ? b.faqs.map((f) => ({ q: s(f?.q, 300), a: s(f?.a, 1500) })).filter((f) => f.q && f.a).slice(0, 6) : a.faqs;
+  const comp = await check({ title, body, faqs, excerpt });
+  if (comp.blocked.length) return { ok: false, blocked: comp.blocked.map((x) => x.term), message: 'Remove these words and send again.' };
+  const seo = { ...(a.seo || {}), ...(s(b.seo_title, 70) ? { title: s(b.seo_title, 70) } : {}), ...(s(b.seo_description, 170) ? { description: s(b.seo_description, 170) } : {}) };
+  await sql`update articles set title = ${title}, excerpt = ${excerpt}, body_md = ${body}, faqs = ${sql.json(faqs)}, seo = ${sql.json(seo)}, updated_at = now(), updated_by = 'Scheduled SEO review' where id = ${a.id}`;
+  await afterPublish(['article:' + a.slug, 'articles'], ['/learn/' + a.slug]);
+  return { ok: true, url: '/learn/' + a.slug, refreshed_at: new Date().toISOString() };
 }
