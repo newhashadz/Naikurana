@@ -35,7 +35,11 @@ export async function run({ ev, cart }) {
     const p = document.createElement('p'); p.textContent = n.body;
     const x = document.createElement('button'); x.className = 'x'; x.type = 'button'; x.setAttribute('aria-label', 'Close');
     x.innerHTML = '<svg class="ic" aria-hidden="true"><use href="/icons.svg#i-x"/></svg>';
-    el.append(x, h, p);
+    if (n.kind === 'popup') {
+      const top = document.createElement('div'); top.className = 'top';
+      top.innerHTML = '<span class="pod" aria-hidden="true"><img src="/img/pods/pod-6.svg" alt="" width="84" height="74"></span>';
+      top.append(h); el.append(x, top, p); el.tabIndex = -1;
+    } else el.append(x, h, p);
     if (n.collect_lead) {
       const f = document.createElement('form');
       f.innerHTML = '<label class="sr" for="ndg-p">WhatsApp number</label><input id="ndg-p" name="phone" inputmode="tel" autocomplete="tel" placeholder="WhatsApp number" required minlength="10" maxlength="15"><button class="btn b-main" type="submit"></button>';
@@ -47,7 +51,7 @@ export async function run({ ev, cart }) {
         p.textContent = res.ok ? (j.message || 'Thank you. We will send it on WhatsApp shortly.') : (j.message || 'Please check the number and try again.');
         if (res.ok) { f.remove(); post(n.id, 'lead'); ev('lead', { kind: 'popup' }); }
       });
-      const note = document.createElement('p'); note.style.cssText = 'font-size:13px;margin-top:8px'; note.innerHTML = 'We use your number only to send this. <a href="/policies/privacy" style="text-decoration:underline">Privacy</a>';
+      const note = document.createElement('p'); note.className = 'fine'; note.innerHTML = 'We use your number only to send this. <a href="/policies/privacy">Privacy</a>';
       el.append(f, note);
     } else if (n.cta_url) {
       const c = document.createElement('div'); c.className = 'cta';
@@ -62,7 +66,10 @@ export async function run({ ev, cart }) {
     const close = () => { el.classList.remove('on'); veil && veil.classList.remove('on'); setTimeout(() => { el.remove(); veil && veil.remove(); }, 400); post(n.id, 'close'); prev && prev.focus && n.kind === 'popup' && prev.focus(); removeEventListener('keydown', esc); };
     const esc = (e) => e.key === 'Escape' && close();
     x.addEventListener('click', close); addEventListener('keydown', esc);
-    requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('on'); veil && veil.classList.add('on'); if (n.kind === 'popup') (el.querySelector('input') || x).focus(); }));
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add('on'); veil && veil.classList.add('on');
+      // On phones focus the card, not the field, so the keyboard does not open by itself and cover the message.
+      if (n.kind === 'popup') ((matchMedia('(pointer: fine)').matches && el.querySelector('input')) || el).focus({ preventScroll: true });
+    }));
     if (n.kind === 'toast') setTimeout(() => el.isConnected && close(), 12000);
   };
 
