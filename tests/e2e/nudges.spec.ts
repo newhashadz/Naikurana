@@ -8,7 +8,7 @@ const GUIDE = {
 async function open(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await page.route('**/api/nudges*', (r) => r.fulfill({ json: r.request().method() === 'GET' ? { nudges: [GUIDE] } : { ok: true } }));
-  await page.goto('/blog');
+  await page.goto('/learn');
   const box = page.locator('.ndg-popup.on');
   await expect(box).toBeVisible();
   await box.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
