@@ -169,7 +169,7 @@ export const CORE_PAGES = [
       { type: 'research', heading: 'What the studies found', items: [
         { figure: 'T ↑ · LH ↑', text: 'Testosterone and LH rose and prolactin fell in men who took 5 g/day for 3 months.', source: 'Shukla et al., Fertility and Sterility, 2009' },
         { figure: '≈151 ng/dL', text: 'A review of studies reported an average rise of about 151 ng/dL in total testosterone with 5 g/day for 12 weeks.', source: 'Santos et al., Journal of Ethnopharmacology, 2019' } ],
-        footnote: 'Studies were in men attending a fertility clinic.' },
+        footnote: 'Small studies of men attending a fertility clinic, measured before and after, with no placebo group. They have not been repeated in healthy men, so your result may differ.' },
       { type: 'product_card', heading: 'The studies ran for 3 months', default_sku: 'NKR-090' },
       { type: 'dosage' },
       { type: 'lifestyle', tips: [{ text: 'Strength training 3 times a week' }, { text: 'Sleep 7 to 8 hours' }, { text: 'Morning sunlight' }, { text: 'Zinc-rich foods like pumpkin seeds and eggs' }, { text: 'Less sugar' }] },
@@ -180,7 +180,7 @@ export const CORE_PAGES = [
         { q: 'When will I feel a difference?', a: '[CLIENT TO CONFIRM]. The studies measured results after three months.' } ] },
       { type: 'sources', items: [
         { label: 'Shukla KK et al. Mucuna pruriens improves male fertility by its action on the hypothalamus-pituitary-gonadal axis. Fertil Steril. 2009.', url: 'https://pubmed.ncbi.nlm.nih.gov/18973898/' },
-        { label: 'Santos LB et al. Meta-analysis on Mucuna pruriens and male reproductive parameters. J Ethnopharmacol. 2019.', url: '' } ] },
+        { label: 'Santos HO et al. Review of Mucuna pruriens and testosterone. J Ethnopharmacol. 2019.', url: 'https://pubmed.ncbi.nlm.nih.gov/30790614/' } ] },
       related('/benefits/mens-health', '/benefits/sports-and-gym', '/science/l-dopa-and-dopamine'),
       { type: 'cta_band', heading: 'Three months, two cups a day', text: 'The length of the studies, in one pack.', primary: three, secondary: wa('TEST') },
     ],
@@ -197,9 +197,10 @@ export const CORE_PAGES = [
       { type: 'proof_rail' },
       { type: 'situations', heading: 'Who this is for', items: [{ text: 'We are planning a baby.' }, { text: 'I was told my count or motility is low.' }, { text: 'I have a desk job, heat at work or a lot of stress.' }] },
       { type: 'research', heading: 'The three things that matter', items: [
-        { figure: 'Count', text: 'How many sperm. In the low-count group, sperm concentration rose **688%** after 3 months.', source: 'Shukla et al., 2010' },
-        { figure: 'Motility', text: 'How well they swim. Motility rose **32%** in the low-motility group.', source: 'Shukla et al., 2010' },
-        { figure: 'Morphology', text: "The shape of the sperm. A healthy shape helps sperm reach the egg. The seed's antioxidants support overall semen quality; the Lucknow studies reported better seminal antioxidant levels.", source: 'Shukla et al., 2007' } ] },
+        { figure: 'Count', text: 'How many sperm. In a small group of about 20 men with very low counts, average sperm concentration rose **688%** from a very low starting point after 3 months.', source: 'Shukla et al., 2010' },
+        { figure: 'Motility', text: 'How well they swim. Motility rose **32%** in a small group of men with low motility.', source: 'Shukla et al., 2010' },
+        { figure: 'Morphology', text: "The shape of the sperm. A healthy shape helps sperm reach the egg. The seed's antioxidants support overall semen quality; the Lucknow studies reported better seminal antioxidant levels.", source: 'Shukla et al., 2007' } ],
+        footnote: "Small studies of men attending a fertility clinic, measured before and after, with no placebo group. They show promise, not proof. Low counts need a specialist's check." },
       { type: 'list', anchor: 'food-guidance', heading: 'Food guidance (pathyam) while taking Naikurana for fertility', style: 'ticks', tint: true,
         intro: 'This is the one time we suggest a food routine. [CLIENT/BAMS to confirm the exact list.]',
         items: [{ text: '**Eat more:** home-cooked meals, fresh fruit and vegetables, nuts, eggs or fish if you eat them, and enough water.' }, { text: '**Avoid or reduce:** alcohol, smoking, very spicy or oily food, junk food, and too much tea or coffee.' }, { text: '**For how long:** throughout the 3-month course.' }] },
@@ -212,7 +213,7 @@ export const CORE_PAGES = [
         { q: 'Should my wife take it too?', a: 'She can, for her own nourishment, while you are planning. She should stop as soon as she is pregnant.' },
         { q: 'Should we also see a fertility specialist?', a: 'Yes, if you have been trying for over a year. Naikurana is a food supplement that fits alongside their advice.' } ] },
       { type: 'sources', items: [
-        { label: 'Shukla KK et al. Mucuna pruriens reduces stress and improves the quality of semen in infertile men. Evid Based Complement Alternat Med. 2010.', url: 'https://pubmed.ncbi.nlm.nih.gov/18073213/' },
+        { label: 'Shukla KK et al. Mucuna pruriens reduces stress and improves the quality of semen in infertile men. Evid Based Complement Alternat Med. 2010.', url: 'https://pubmed.ncbi.nlm.nih.gov/18955292/' },
         { label: 'Shukla KK et al. Mucuna pruriens improves male fertility by its action on the HPG axis. Fertil Steril. 2009.', url: 'https://pubmed.ncbi.nlm.nih.gov/18973898/' } ] },
       related('/benefits/testosterone', '/benefits/womens-health', '/consult'),
       { type: 'cta_band', heading: 'Planning a family?', text: 'Start the 3-month course, and ask our doctor anything privately.', primary: three, secondary: L('Ask a doctor · ₹100', '/consult') },

@@ -61,6 +61,7 @@ export const BLOCKS = {
   gallery: { label: 'Photo gallery (media library)', fields: [['heading', 'text'], ['collections', 'text']] },
   video_gallery: { label: 'Video gallery (YouTube, Shorts, Reels links from Admin → Videos)', fields: [['heading', 'text'], ['sub', 'text'], ['collections', 'text'], ['count', 'text']] },
   articles: { label: 'Latest articles', fields: [['heading', 'text'], ['count', 'text'], ['category', 'text']] },
+  topic_hub: { label: 'Topics (guides grouped by health question)', fields: [['heading', 'text'], ['sub', 'text']] },
   doctors: { label: 'Doctors list', fields: [['heading', 'text'], ['sub', 'text']] },
   batches: { label: 'Lab results table (batches)', fields: [['heading', 'text'], ['sub', 'text']] },
   reviews: { label: 'Verified reviews', fields: [['heading', 'text'], ['min', 'text']] },

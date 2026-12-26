@@ -584,3 +584,8 @@ details.tr summary{cursor:pointer;font-weight:700;color:var(--forest)}
 
 .js .inner .rv{transform:translateY(14px);transition-duration:.6s}
 .bh{margin-bottom:28px;max-width:820px}.bh h2{margin-bottom:10px}.bh .sub{margin-bottom:0}.narrow .bh{margin-inline:auto}
+.tlist{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:10px}
+.tlist li{line-height:1.45}
+/* Malayalam text needs more line height and no tight letter spacing */
+:lang(ml) h1,:lang(ml) h2,:lang(ml) h3,h3:lang(ml){line-height:1.4;letter-spacing:0}
+:lang(ml) p,:lang(ml) li,:lang(ml) td{line-height:1.8}

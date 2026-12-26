@@ -1,0 +1,24 @@
+---
+// Malayalam home for health guides. Each guide links to its English version and back (hreflang).
+import Site from '../layouts/Site.astro';
+import Block from '../components/Block.astro';
+import { getArticles } from '../lib/content';
+import { cachePublic } from '../lib/cache';
+import { prepare } from '../lib/site';
+import { img } from '../lib/media';
+import { siteUrl } from '../lib/env';
+import { breadcrumbLd, collectionLd } from '../lib/seo';
+
+cachePublic(Astro.response.headers, ['articles', 'ml']);
+const s = await prepare(Astro);
+const arts = await getArticles({ limit: 200, lang: 'ml', light: true });
+const cover = await img('canopy');
+const crumbs: [string, string][] = [['Home', '/'], ['മലയാളം', '/ml']];
+const items = arts.map((a) => ({ title: a.title, text: a.excerpt, url: `/learn/${a.slug}` }));
+const ld = [collectionLd('നായ്ക്കുരണ: മലയാളം ആരോഗ്യ ലേഖനങ്ങൾ', siteUrl() + '/ml', items, 'ml-IN'), breadcrumbLd(crumbs)];
+---
+<Site lang="ml" title="നായ്ക്കുരണ: മലയാളം ആരോഗ്യ ലേഖനങ്ങൾ | Naikurana" description="നായ്ക്കുരണ, ബീജത്തിന്റെ എണ്ണം, വന്ധ്യത, ടെസ്റ്റോസ്റ്റിറോൺ, രോഗപ്രതിരോധശേഷി, ക്ഷീണം: ലളിതമായ മലയാളത്തിൽ വിശ്വസനീയമായ വിവരങ്ങൾ." ogImage={cover?.src} jsonld={ld}>
+ <Block b={{ type: 'page_hero', eyebrow: 'മലയാളം', h1: 'നായ്ക്കുരണയും കുടുംബാരോഗ്യവും', intro: 'കണ്ണൂരിലെ ഞങ്ങളുടെ കൃഷിയിടത്തിൽ നിന്ന് ലളിതമായ മലയാളത്തിൽ ആരോഗ്യ ലേഖനങ്ങൾ.', image: 'canopy', primary: { label: 'നായ്ക്കുരണ വാങ്ങാം', url: '/shop/naikurana' }, secondary: { label: 'വാട്സാപ്പിൽ ചോദിക്കാം', url: 'wa:ML' } }} s={s} first crumbs={crumbs} />
+ <Block b={{ type: 'quick_answer', label: 'ചുരുക്കത്തിൽ', text: 'നായ്ക്കുരണ (*Mucuna pruriens*) പ്രോട്ടീനും നാരുകളും സ്വാഭാവിക L-DOPA-യും അടങ്ങിയ ഒരു പയർവർഗമാണ്. ഞങ്ങൾ ഇത് ഹെർബൽ ഫുഡ് സപ്ലിമെന്റായി നൽകുന്നു. ഗർഭിണികളും മുലയൂട്ടുന്ന അമ്മമാരും കഴിക്കരുത്.' }} s={s} idx={1} />
+ {items.length > 0 && <Block b={{ type: 'related', heading: 'ലേഖനങ്ങൾ', items }} s={s} idx={2} />}
+</Site>
