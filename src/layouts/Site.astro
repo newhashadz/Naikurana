@@ -10,7 +10,7 @@ import { trackingIds } from '../lib/tracking';
 interface Props {
   title: string; description?: string; canonical?: string | null; robots?: string; ogImage?: string; ogType?: string;
   jsonld?: unknown[]; bodyClass?: string; home?: boolean; landing?: boolean; preload?: { href: string; srcset?: string; media?: string }[];
-  waCode?: string; hideBar?: boolean;
+  waCode?: string; hideBar?: boolean; lang?: 'en' | 'ml'; alternates?: { lang: string; href: string }[];
 }
 const p = Astro.props;
 const s = await prepare(Astro);
@@ -42,7 +42,7 @@ const ga = t.ga4;
 const year = new Date().getFullYear();
 ---
 <!doctype html>
-<html lang="en-IN">
+<html lang={p.lang === 'ml' ? 'ml-IN' : 'en-IN'}>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -57,7 +57,8 @@ const year = new Date().getFullYear();
 {p.description && <meta property="og:description" content={p.description} />}
 <meta property="og:image" content={og} />
 {canonical && <meta property="og:url" content={canonical} />}
-<meta property="og:locale" content="en_IN" />
+<meta property="og:locale" content={p.lang === 'ml' ? 'ml_IN' : 'en_IN'} />
+{(p.alternates || []).map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
 <meta name="twitter:card" content="summary_large_image" />
 {t.gsc && <meta name="google-site-verification" content={t.gsc} />}
 {t.bing && <meta name="msvalidate.01" content={t.bing} />}
@@ -146,8 +147,8 @@ const year = new Date().getFullYear();
     {socFoot.length > 0 && <div class="soc">{socFoot.map(([k, v]) => <a href={v.url} target="_blank" rel="noopener me" aria-label={`Naikurana on ${SOC_LABEL[k]}`} title={SOC_LABEL[k]}><Icon brand name={k} /></a>)}</div>}</div>
    <div><h3>Benefits</h3><ul><li><a href="/benefits">Whole family</a></li>{[...NAV.benefits.men, ...NAV.benefits.all.slice(0, 4)].map(([t, u]) => <li><a href={u}>{t}</a></li>)}</ul></div>
    <div><h3>Products</h3><ul><li><a href="/shop">All products</a></li><li><a href="/shop/naikurana">Naikurana</a></li><li><a href="/shop/compare-packs">Compare packs</a></li><li><a href="/gift">Gift a pack</a></li><li><a href="/track">Track order</a></li><li><a href="/international">Order from abroad</a></li></ul></div>
-   <div><h3>About and help</h3><ul>{NAV.story.slice(0, 4).map(([t, u]) => <li><a href={u}>{t}</a></li>)}<li><a href="/consult">Ask a doctor</a></li><li><a href="/how-to-use">How to take</a></li><li><a href="/faq">FAQ</a></li><li><a href="/learn">Articles</a></li><li><a href="/contact">Contact</a></li></ul></div>
-   <div><h3>Grow</h3><ul><li><a href="/how-to-grow-naikurana">How to grow Naikurana</a></li></ul></div>
+   <div><h3>About and help</h3><ul>{NAV.story.slice(0, 4).map(([t, u]) => <li><a href={u}>{t}</a></li>)}<li><a href="/consult">Ask a doctor</a></li><li><a href="/how-to-use">How to take</a></li><li><a href="/faq">FAQ</a></li><li><a href="/learn">Articles</a></li><li><a href="/ml" lang="ml">മലയാളം</a></li><li><a href="/contact">Contact</a></li></ul></div>
+   <div><h3>Health topics</h3><ul>{NAV.topics.map(([t, u]) => <li><a href={u}>{t}</a></li>)}<li><a href="/how-to-grow-naikurana">How to grow Naikurana</a></li></ul></div>
   </div>
   )}
   <div class="legal">

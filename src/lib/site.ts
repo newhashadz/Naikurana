@@ -19,5 +19,6 @@ export const NAV = {
     all: [["Women's health", '/benefits/womens-health'], ['Diabetes and sugar', '/benefits/diabetes-and-sugar'], ['Office workers', '/benefits/office-workers'], ['Memory and family', '/benefits/memory-and-family'], ['The science (L-DOPA)', '/science/l-dopa-and-dopamine']],
   },
   story: [['Our story', '/about'], ['Gallery', '/gallery'], ['Quality and lab reports', '/quality'], ['Real vs fake', '/real-naikurana'], ['Reviews', '/reviews']],
-  learn: [['Articles', '/learn'], ['FAQ', '/faq'], ['How to grow Naikurana', '/how-to-grow-naikurana']],
+  topics: [['Male fertility and sperm count', '/learn/topic/male-fertility'], ['Testosterone after 40', '/learn/topic/testosterone'], ['Immunity', '/learn/topic/immunity'], ['Energy and tiredness', '/learn/topic/energy-and-stamina'], ['The plant and its safety', '/learn/topic/mucuna-pruriens']],
+  learn: [['All articles', '/learn'], ['Male fertility and sperm count', '/learn/topic/male-fertility'], ['Testosterone after 40', '/learn/topic/testosterone'], ['Immunity', '/learn/topic/immunity'], ['Energy and tiredness', '/learn/topic/energy-and-stamina'], ['The plant and its safety', '/learn/topic/mucuna-pruriens'], ['മലയാളം (Malayalam)', '/ml'], ['FAQ', '/faq'], ['How to grow Naikurana', '/how-to-grow-naikurana']],
 } as const;

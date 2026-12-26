@@ -1,6 +1,7 @@
 // CDN cache control. Public pages are cached at Netlify's edge with cache tags; publishing in the admin purges
 // the affected tags so edits go live within seconds, without a redeploy.
 import { env } from './env';
+import { flushPages } from './pagecache';
 
 export function cachePublic(headers: Headers, tags: string[], maxAge = 3600) {
   headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
@@ -13,6 +14,7 @@ export function noStore(headers: Headers) {
 }
 
 export async function purge(tags: string[] = ['site']) {
+  flushPages();
   if (!env('NETLIFY') && !env('NETLIFY_PURGE_API_TOKEN')) return { skipped: true };
   try {
     const { purgeCache } = await import('@netlify/functions');

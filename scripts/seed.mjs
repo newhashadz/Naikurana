@@ -22,11 +22,11 @@ const ALT = {
   hero: 'Rows of Naikurana vines on a trellis at our farm in Kannur, with ripe pods hanging from the canopy',
   box: 'Naikurana by JJ Herbals herbal food supplement box', farm: 'Young Naikurana vines growing on trellis lines at our farm in Kannur',
   founders: 'Jayesh and Teena at the Naikurana farm in Kannur', seeds: 'A heap of dried Naikurana seeds', pod: 'A curved Naikurana pod with golden-brown hairs',
-  'b-men': 'A man in his fifties walking outdoors in the morning', 'b-testo': 'A man in his forties exercising outdoors', 'b-fert': 'A young couple smiling together at home',
-  'b-gym': 'A man training with weights in a gym', 'b-women': 'A woman relaxing with a warm cup at home', 'b-sugar': 'A man checking his health routine at the breakfast table',
-  'b-office': 'An office worker at a desk with a warm drink', 'b-family': 'Three generations of a Kerala family together', cta: 'A warm cup of Naikurana in milk on a wooden table',
+  'b-men': 'A grower reaching up to pick ripe Naikurana pods from the canopy', 'b-testo': 'A grower sitting under Naikurana vines heavy with ripe pods', 'b-fert': 'Ripe golden-brown Naikurana pods hanging from the vine',
+  'b-gym': 'Rows of Naikurana vines with ripe pods inside the farm shed', 'b-women': 'A woman holding up a bunch of Naikurana pods at the farm', 'b-sugar': 'Dried brown Naikurana seeds heaped on a white tile',
+  'b-office': 'Misty morning over newly planted Naikurana land in Kannur', 'b-family': 'A Kerala family with their son under a canopy of Naikurana pods', cta: 'Wide view of the Naikurana farm on a misty morning',
   harvest: 'Harvesting ripe Naikurana pods by hand', grower: 'Jayesh checking the Naikurana vines', rows: 'Trellised rows of Naikurana vines on hilly land in Kannur',
-  canopy: 'Naikurana canopy with pods hanging from the vines', pods: 'Bunches of Naikurana pods on the vine', family: 'A family sharing warm cups of Naikurana',
+  canopy: 'Naikurana canopy with pods hanging from the vines', pods: 'Bunches of Naikurana pods on the vine', family: 'A mother, father and son standing under Naikurana vines at the farm',
   'farm-in-bloom': 'Naikurana vines in bloom at the farm', 'hand-harvest': 'Hand-harvesting Naikurana pods wearing gloves', 'pods-closeup': 'Close-up of hairy Naikurana pods',
   'seeds-processing': 'Naikurana seeds being cleaned and processed', 'vines-farm-rows': 'Naikurana vines climbing trellis rows', 'vines-harvest-team': 'The harvest team among the Naikurana vines',
   'vines-inspecting-pods': 'Inspecting ripe pods on the Naikurana vines', 'pods-sway-poster': 'Naikurana pods swaying on the vine', 'farm-mist-poster': 'Morning mist over the Naikurana farm',
@@ -80,9 +80,9 @@ for (const a of ARTICLES) {
   const [cover] = await sql`select id from media where filename = ${a.cover} limit 1`;
   // New seed articles can be scheduled (publish_at) so they go live one by one through the cron, with an editor able to stop them.
   const at = a.publish_in_days != null ? new Date(Date.now() + a.publish_in_days * 864e5) : null;
-  await sql`insert into articles (slug, title, excerpt, category, tags, body_md, faqs, sources, related_page, target_keyword, seo, status, cover_media_id, published_at, publish_at, author, reviewed_by, updated_by)
+  await sql`insert into articles (slug, title, excerpt, category, tags, body_md, faqs, sources, related_page, target_keyword, seo, status, cover_media_id, published_at, publish_at, author, reviewed_by, updated_by, lang, alt_slug)
     values (${a.slug}, ${a.title}, ${a.excerpt}, ${a.category}, ${a.tags || []}, ${a.body_md}, ${sql.json(a.faqs || [])}, ${sql.json(a.sources || [])}, ${a.related_page}, ${a.target_keyword}, ${sql.json(a.seo || {})},
-      ${at ? 'in_review' : 'published'}, ${cover?.id || null}, ${at ? null : new Date()}, ${at}, 'Naikurana team', ${a.reviewed_by || null}, 'seed')
+      ${at ? 'in_review' : 'published'}, ${cover?.id || null}, ${at ? null : new Date()}, ${at}, 'Naikurana team', ${a.reviewed_by || null}, 'seed', ${a.lang || 'en'}, ${a.alt_slug || null})
     on conflict (slug) do nothing`;
 }
 

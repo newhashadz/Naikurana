@@ -8,12 +8,12 @@ test('menu has Products and the Products page lists the product', async ({ page,
   await expect(page.locator('h1')).toHaveText('Naikurana Products');
   await expect(page.locator('form[data-pack]').first()).toBeVisible();
 });
-test('five social icons link out (footer), header strip on desktop', async ({ page, isMobile }) => {
+test('six social icons link out (footer), header strip on desktop', async ({ page, isMobile }) => {
   await page.goto('/');
   const foot = page.locator('.fbrand .soc a');
-  await expect(foot).toHaveCount(5);
-  for (const n of ['YouTube', 'Facebook', 'Instagram', 'Pinterest', 'LinkedIn']) await expect(page.locator(`.fbrand .soc a[aria-label="Naikurana on ${n}"]`)).toHaveAttribute('href', /^https:\/\//);
-  if (!isMobile) await expect(page.locator('.util .soc a')).toHaveCount(5);
+  await expect(foot).toHaveCount(6);
+  for (const n of ['YouTube', 'Facebook', 'Instagram', 'Pinterest', 'LinkedIn', 'X']) await expect(page.locator(`.fbrand .soc a[aria-label="Naikurana on ${n}"]`)).toHaveAttribute('href', /^https:\/\//);
+  if (!isMobile) await expect(page.locator('.util .soc a')).toHaveCount(6);
 });
 test('scroll story pins and steps through as you scroll', async ({ page }) => {
   await page.goto('/');

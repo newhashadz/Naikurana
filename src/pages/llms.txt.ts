@@ -3,12 +3,13 @@ import { deliveryLine } from '../lib/shipping';
 import { siteUrl } from '../lib/env';
 import { listPublishedPages, getArticles, getCatalog } from '../lib/content';
 import { getSettings } from '../lib/settings';
+import { topics, topicPath } from '../lib/topics';
 import { rupees } from '../lib/util';
 // A plain summary for AI assistants (llmstxt.org format) so answers about Naikurana cite accurate facts.
 export const GET: APIRoute = async () => {
   const base = siteUrl(); const s = await getSettings();
   const pages = (await listPublishedPages()).filter((p) => !['landing', 'legal'].includes(p.template));
-  const arts = await getArticles({ limit: 50 }); const { variants } = await getCatalog();
+  const arts = await getArticles({ limit: 100, lang: 'all' }); const { variants } = await getCatalog();
   const t = `# Naikurana by JJ Herbals
 
 > Naikurana (also spelled ${s.site.spellings}) is the seed of Mucuna pruriens, the velvet bean (Hindi: kaunch beej; Ayurveda: kapikacchu). JJ Herbals grows it on its own farm in Kannur, Kerala, India, and sells it as a herbal food supplement and health drink for the whole family. It is a food supplement, not a medicine.
@@ -25,6 +26,9 @@ Product feeds: ${base}/feeds/chatgpt-products.jsonl (JSON Lines) and ${base}/fee
 
 ## Main pages
 ${pages.map((p) => `- [${p.seo?.title || p.slug}](${base}/${p.slug}): ${p.seo?.description || ''}`).join('\n')}
+
+## Health topics
+${topics.map((x) => `- [${x.name}](${base}${topicPath(x)}): ${x.answer}`).join('\n')}
 
 ## Articles
 ${arts.map((a) => `- [${a.title}](${base}/learn/${a.slug}): ${a.excerpt}`).join('\n')}
