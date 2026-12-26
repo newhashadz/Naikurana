@@ -42,6 +42,11 @@ const vids = t === 'video_gallery' ? await listVideos(String(b.collections || ''
 const vidImgs = await Promise.all(vids.map((v) => (v.thumbnail && !/^https?:/.test(v.thumbnail) ? im(v.thumbnail) : null)));
 const fallbackPoster = t === 'video_gallery' ? await im('pods-sway-poster') : null;
 const PLAT: Record<string, string> = { youtube: 'YouTube', instagram: 'Instagram Reel', facebook: 'Facebook' };
+const soc = (s as any).social || {};
+const CHANNELS = (t !== 'video_gallery' ? [] : [
+  ['youtube', { url: soc.youtube?.url, title: `${soc.youtube?.handle || 'Naikurana'} on YouTube`, text: 'Farm videos and Shorts.', button: 'Watch on YouTube' }],
+  ['instagram', { url: soc.instagram?.url, title: `${soc.instagram?.handle || 'Naikurana'} on Instagram`, text: 'Reels from our farm in Kannur.', button: 'Follow on Instagram' }],
+] as [string, { url?: string; title: string; text: string; button: string }][]).filter(([, c]) => c.url);
 let gallery: any[] = [];
 if (t === 'gallery') {
   const cols = String(b.collections || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -407,7 +412,12 @@ const yt = (u?: string) => { const m = String(u || '').match(/(?:youtu\.be\/|v=|
   return <figure class:list={['rv', tall && 'tall']} style={`--d:${i % 3}`}>
    <div class="vid vcard">{th && <img src={th} alt="" loading="lazy" width="480" height={tall ? 852 : 270} />}<button type="button" data-embed={embedUrl(v)} data-tall={tall ? '1' : undefined} aria-label={`Play video: ${v.title}`}><span><Icon name="i-play" /></span></button><em class="plat">{PLAT[v.platform]}</em></div>
    <figcaption><b>{v.title}</b>{v.description && <small>{v.description.slice(0, 140)}{v.description.length > 140 ? '…' : ''}</small>}</figcaption></figure>; })}</div>
-  : <p class="empty">Videos are on their way. Meanwhile, visit our <a class="lnk-u" href={H('social:youtube')} target="_blank" rel="noopener">YouTube channel</a>.</p>}
+ : null}
+ {CHANNELS.length > 0 && <div class="chan">{CHANNELS.map(([k, c]) => <article class:list={['rv', k]}>
+   <Icon brand name={k} />
+   <div><h3>{c.title}</h3><p>{c.text}</p></div>
+   <a class="btn b-main" href={c.url} target="_blank" rel="noopener" data-ev={`open_${k}`} aria-label={`${c.button} (opens in a new tab)`}>{c.button}<Icon name="i-arrow-right" /></a>
+  </article>)}</div>}
 </div></section>
 )}
 

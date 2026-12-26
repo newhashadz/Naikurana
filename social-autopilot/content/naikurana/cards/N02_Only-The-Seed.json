@@ -1,0 +1,43 @@
+{
+ "key": "N02_Only-The-Seed",
+ "type": "reel",
+ "scenes": [
+  {
+   "big": "പേടി *കായയെ.*\nആവശ്യം *വിത്തിനെ.*",
+   "sub": "Everyone fears the pod. We need the seed.",
+   "sec": 3.4,
+   "photo": "pods-900"
+  },
+  {
+   "big": "കായ",
+   "sub": "Picked by hand, with gloves on",
+   "sec": 3,
+   "photo": "pod-800",
+   "num": "1"
+  },
+  {
+   "big": "തോടും രോമവും\nനീക്കുന്നു",
+   "sub": "Shell and hairs are removed",
+   "sec": 3.2,
+   "look": "plain",
+   "num": "2"
+  },
+  {
+   "big": "ബാക്കിയാകുന്നത്\n*വിത്ത് മാത്രം*",
+   "sub": "Only the seed is kept",
+   "sec": 3.4,
+   "photo": "seeds-800",
+   "num": "3"
+  },
+  {
+   "big": "ഇത് അറിയാത്ത\nഒരാൾക്ക് *അയയ്ക്കൂ*",
+   "sub": "Send this to someone who still fears the plant",
+   "sec": 3.4,
+   "photo": "rows-800"
+  }
+ ],
+ "end": "കണ്ണൂരിലെ സ്വന്തം തോട്ടത്തിൽ നിന്ന്",
+ "phone": "+91 99465 51444",
+ "site": "naikurana.com",
+ "safety": "സ്വാഭാവിക L-DOPA അടങ്ങിയിരിക്കുന്നു. ഉപയോഗിക്കും മുമ്പ് സുരക്ഷാ വിവരങ്ങൾ വായിക്കുക."
+}

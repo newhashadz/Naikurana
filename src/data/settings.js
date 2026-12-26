@@ -31,7 +31,7 @@ export const DEFAULT_SETTINGS = {
   },
   social: {
     youtube: { url: 'https://www.youtube.com/@Naikurana', handle: '@Naikurana', header: true, footer: true },
-    facebook: { url: 'https://www.facebook.com/jj.Success.Plus', handle: 'jj.Success.Plus', header: true, footer: true },
+    facebook: { url: 'https://www.facebook.com/profile.php?id=100069606905228', handle: 'Naikurana by JJ Herbals', header: true, footer: true },
     instagram: { url: 'https://www.instagram.com/naikurana/', handle: '@naikurana', header: true, footer: true },
     pinterest: { url: 'https://www.pinterest.com/naikurana/', handle: 'naikurana', header: true, footer: true },
     linkedin: { url: 'https://www.linkedin.com/in/naikurana-jj-herbals-0247a1457/', handle: 'Naikurana by JJ Herbals', header: true, footer: true },
@@ -139,10 +139,11 @@ export const DEFAULT_SETTINGS = {
     size: 0.24,            // logo width as a share of the photo width
   },
   videos: {
-    youtube_channel_id: 'UCk4gyfxPM4ncF0mDU_GTy9g', // new uploads on this channel are added to the gallery automatically
+    youtube_channel_id: 'UCTXw5aruC7InOrN3oR-6EJw', // @Naikurana: new uploads on this channel are added to the gallery automatically
     auto_import: true,
-    auto_show: false,      // false = imported videos wait for "Show on site" in Admin → Videos
+    auto_show: true,       // clean titles show at once; anything the wording check flags waits in Admin → Videos. false = all wait
     import_collection: 'gallery',
+    push_token_hash: '',   // SHA-256 of the token the posting robot uses to add a new Reel (POST /api/videos/add)
   },
   // Written by the scheduler: when every changed URL was last sent to IndexNow (Bing, ChatGPT search, Yandex...).
   seo_sync: { indexnow_at: '', backlinks_at: '', writer_token_hash: '', ranks_at: '' },

@@ -1,0 +1,3 @@
+# This repository is public. The queue and the topic plan hold notes on consents and permissions: keep them in the project folder.
+content/*/queue.json
+content/*/topics-*

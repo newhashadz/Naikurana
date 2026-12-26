@@ -1,0 +1,40 @@
+{
+ "key": "N01_Why-It-Itches",
+ "type": "reel",
+ "scenes": [
+  {
+   "big": "ഈ കായ തൊട്ടാൽ\n*ചൊറിയും*",
+   "sub": "Touch this pod and you will itch",
+   "sec": 3,
+   "photo": "pod-800"
+  },
+  {
+   "big": "കാരണം, പുറത്തെ\n*ചെറു രോമങ്ങൾ*",
+   "sub": "The tiny hairs on the pod do it",
+   "sec": 3.4,
+   "photo": "pods-900"
+  },
+  {
+   "big": "രോമത്തിലുള്ളത്\n*മ്യൂക്കുനെയ്ൻ* എന്ന പ്രോട്ടീൻ",
+   "sub": "A protein called mucunain sets off the itch",
+   "sec": 4,
+   "look": "soil"
+  },
+  {
+   "big": "ഉള്ളിലെ വിത്തിന്\nഈ രോമങ്ങൾ *ഇല്ല*",
+   "sub": "The seed inside has no such hairs",
+   "sec": 3.6,
+   "photo": "seeds-800"
+  },
+  {
+   "big": "കുട്ടിക്കാലത്ത് നിങ്ങൾക്കും\n*കിട്ടിയിട്ടുണ്ടോ?*",
+   "sub": "Did it ever get you as a child? Tell us below",
+   "sec": 3.6,
+   "photo": "rows-800"
+  }
+ ],
+ "end": "കണ്ണൂരിലെ സ്വന്തം തോട്ടത്തിൽ നിന്ന്",
+ "phone": "+91 99465 51444",
+ "site": "naikurana.com",
+ "safety": "സ്വാഭാവിക L-DOPA അടങ്ങിയിരിക്കുന്നു. ഉപയോഗിക്കും മുമ്പ് സുരക്ഷാ വിവരങ്ങൾ വായിക്കുക."
+}

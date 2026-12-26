@@ -1,0 +1,187 @@
+# The posting hub: Postiz (free, open source) plus our own Telegram approval robot ("autopilot").
+# Runs as its own Docker Manager project, "social", next to the website. Traefik, already on the server, gives it HTTPS.
+# Nothing here opens a port on the server. Set-up steps: social-autopilot/README.md
+#
+# Environment (.env): SOCIAL_DOMAIN, POSTIZ_JWT_SECRET, POSTIZ_DB_PASSWORD, TEMPORAL_DB_PASSWORD, STUDIO_TOKEN, PAIR_CODE,
+# TELEGRAM_BOT_TOKEN, then after the first login POSTIZ_API_KEY, SIGNUP_CLOSED=true, and one key pair per network.
+name: social
+services:
+  postiz:
+    image: ghcr.io/gitroomhq/postiz-app:v2.31.0   # never older than 2.21.8 (CVE-2026-48781)
+    restart: unless-stopped
+    environment:
+      MAIN_URL: https://${SOCIAL_DOMAIN:?}
+      FRONTEND_URL: https://${SOCIAL_DOMAIN}
+      NEXT_PUBLIC_BACKEND_URL: https://${SOCIAL_DOMAIN}/api
+      BACKEND_INTERNAL_URL: http://localhost:3000
+      JWT_SECRET: ${POSTIZ_JWT_SECRET:?}
+      DATABASE_URL: postgresql://postiz:${POSTIZ_DB_PASSWORD:?}@postiz-db:5432/postiz
+      REDIS_URL: redis://postiz-redis:6379
+      TEMPORAL_ADDRESS: temporal:7233
+      IS_GENERAL: "true"
+      RUN_CRON: "true"
+      DISABLE_REGISTRATION: ${SIGNUP_CLOSED:-false}   # set SIGNUP_CLOSED=true right after the first account is made
+      STORAGE_PROVIDER: local
+      UPLOAD_DIRECTORY: /uploads
+      NEXT_PUBLIC_UPLOAD_DIRECTORY: /uploads
+      API_LIMIT: "300"
+      FACEBOOK_APP_ID: ${FACEBOOK_APP_ID:-}           # also covers Instagram linked to a Facebook page
+      FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+      LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
+      LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
+      X_API_KEY: ${X_API_KEY:-}
+      X_API_SECRET: ${X_API_SECRET:-}
+      YOUTUBE_CLIENT_ID: ${YOUTUBE_CLIENT_ID:-}
+      YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:-}
+      PINTEREST_CLIENT_ID: ${PINTEREST_CLIENT_ID:-}
+      PINTEREST_CLIENT_SECRET: ${PINTEREST_CLIENT_SECRET:-}
+    volumes: [postiz_config:/config, postiz_uploads:/uploads]
+    networks: [edge, inner]
+    depends_on:
+      postiz-db: { condition: service_healthy }
+      postiz-redis: { condition: service_healthy }
+      temporal: { condition: service_healthy }
+    mem_limit: 2500m
+    logging: &log { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=social_edge
+      - traefik.http.routers.social.rule=Host(`${SOCIAL_DOMAIN}`)
+      - traefik.http.routers.social.entrypoints=websecure
+      - traefik.http.routers.social.tls.certresolver=letsencrypt
+      - traefik.http.routers.social.service=social
+      - traefik.http.services.social.loadbalancer.server.port=5000
+
+  autopilot:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    working_dir: /data
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      PAIR_CODE: ${PAIR_CODE:?}
+      STUDIO_TOKEN: ${STUDIO_TOKEN:?}
+      POSTIZ_API_KEY: ${POSTIZ_API_KEY:-}
+      SITE_TOKEN_NAIKURANA: ${SITE_TOKEN_NAIKURANA:-}
+      DATA_DIR: /data
+      CODE_URL: ${CODE_URL:-https://codeload.github.com/newhashadz/naikurana/tar.gz/refs/heads/main}
+      CODE_TOKEN: ${CODE_TOKEN:-}   # only once the repository is private: a read-only GitHub token
+    # Takes the latest code from GitHub at each start and keeps the last good copy if GitHub cannot be reached.
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        cat > /tmp/get.mjs <<'JS'
+        import { writeFile } from 'node:fs/promises';
+        const t = process.env.CODE_TOKEN, r = await fetch(process.env.CODE_URL, { headers: t ? { authorization: 'Bearer ' + t } : {} });
+        if (!r.ok) throw new Error('GitHub answered ' + r.status);
+        await writeFile('/tmp/code.tgz', Buffer.from(await r.arrayBuffer()));
+        JS
+        rm -rf /data/code.new && mkdir -p /data/code.new
+        if node /tmp/get.mjs && tar -xzf /tmp/code.tgz -C /data/code.new --strip-components=1 && test -f /data/code.new/social-autopilot/src/server.mjs; then
+          rm -rf /data/code && mv /data/code.new /data/code
+        else echo "using the copy already on the server"; fi
+        exec node /data/code/social-autopilot/src/server.mjs
+    volumes: [autopilot_data:/data]
+    networks: [edge, inner]
+    mem_limit: 400m
+    security_opt: ["no-new-privileges:true"]
+    logging: *log
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4400/autopilot/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=social_edge
+      - traefik.http.routers.autopilot.rule=Host(`${SOCIAL_DOMAIN}`) && PathPrefix(`/autopilot`)
+      - traefik.http.routers.autopilot.entrypoints=websecure
+      - traefik.http.routers.autopilot.tls.certresolver=letsencrypt
+      - traefik.http.routers.autopilot.service=autopilot
+      - traefik.http.routers.autopilot.middlewares=autopilot-rate
+      - traefik.http.middlewares.autopilot-rate.ratelimit.average=10
+      - traefik.http.middlewares.autopilot-rate.ratelimit.burst=60
+      - traefik.http.services.autopilot.loadbalancer.server.port=4400
+
+  postiz-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: postiz, POSTGRES_DB: postiz, POSTGRES_PASSWORD: "${POSTIZ_DB_PASSWORD}" }
+    volumes: [postiz_db:/var/lib/postgresql/data]
+    networks: [inner]
+    mem_limit: 512m
+    logging: *log
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postiz -d postiz"], interval: 10s, timeout: 5s, retries: 6 }
+
+  postiz-redis:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    volumes: [postiz_redis:/data]
+    networks: [inner]
+    mem_limit: 256m
+    logging: *log
+    healthcheck: { test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"], interval: 10s, timeout: 5s, retries: 6 }
+
+  # Temporal is the clock Postiz uses to publish at the right minute.
+  temporal:
+    image: temporalio/auto-setup:1.28.1
+    restart: unless-stopped
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: ${TEMPORAL_DB_PASSWORD:?}
+      POSTGRES_SEEDS: temporal-db
+      ENABLE_ES: "true"
+      ES_SEEDS: temporal-search
+      ES_VERSION: v7
+      TEMPORAL_NAMESPACE: default
+      DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/development-sql.yaml
+    configs: [{ source: temporal_dynamic, target: /etc/temporal/config/dynamicconfig/development-sql.yaml }]
+    networks: [inner]
+    depends_on:
+      temporal-db: { condition: service_healthy }
+      temporal-search: { condition: service_healthy }
+    mem_limit: 768m
+    logging: *log
+    healthcheck: { test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "temporal:7233"], interval: 10s, timeout: 5s, retries: 20, start_period: 60s }
+
+  temporal-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: temporal, POSTGRES_PASSWORD: "${TEMPORAL_DB_PASSWORD}" }
+    volumes: [temporal_db:/var/lib/postgresql/data]
+    networks: [inner]
+    mem_limit: 512m
+    logging: *log
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U temporal"], interval: 10s, timeout: 5s, retries: 6 }
+
+  temporal-search:
+    image: elasticsearch:7.17.27
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"   # reachable only inside the "inner" network
+      ES_JAVA_OPTS: -Xms256m -Xmx256m
+      cluster.routing.allocation.disk.watermark.low: 512mb
+      cluster.routing.allocation.disk.watermark.high: 256mb
+      cluster.routing.allocation.disk.watermark.flood_stage: 128mb
+    volumes: [temporal_search:/usr/share/elasticsearch/data]
+    networks: [inner]
+    mem_limit: 900m
+    logging: *log
+    healthcheck: { test: ["CMD-SHELL", "curl -fsS 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' || exit 1"], interval: 10s, timeout: 10s, retries: 12, start_period: 60s }
+
+configs:
+  temporal_dynamic:
+    content: |
+      limit.maxIDLength:
+        - value: 255
+          constraints: {}
+      system.forceSearchAttributesCacheRefreshOnRead:
+        - value: true
+          constraints: {}
+networks:
+  edge: { name: social_edge }
+  inner: { name: social_inner, internal: true }
+volumes: { postiz_config: , postiz_uploads: , postiz_db: , postiz_redis: , temporal_db: , temporal_search: , autopilot_data: }

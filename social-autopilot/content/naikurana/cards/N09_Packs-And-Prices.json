@@ -1,0 +1,46 @@
+{
+ "key": "N09_Packs-And-Prices",
+ "type": "reel",
+ "scenes": [
+  {
+   "big": "വില *തുറന്നു*\nപറയാം",
+   "sub": "Our prices, said plainly",
+   "sec": 3,
+   "photo": "hero-1600",
+   "at": "70% center"
+  },
+  {
+   "big": "*₹1,300*",
+   "sub": "1 month pack",
+   "sec": 3,
+   "look": "plain",
+   "num": "1 മാസം",
+   "size": 170
+  },
+  {
+   "big": "*₹3,600*",
+   "sub": "3 month pack",
+   "sec": 3,
+   "look": "soil",
+   "num": "3 മാസം",
+   "size": 170
+  },
+  {
+   "big": "കേരളത്തിൽ കൊറിയർ\n*വിലയിൽ ഉൾപ്പെടും*",
+   "sub": "Courier included in Kerala. ₹100 extra per order elsewhere",
+   "sec": 4,
+   "look": "plain"
+  },
+  {
+   "big": "വാങ്ങും മുമ്പ്\nസംശയം *ചോദിക്കാം*",
+   "sub": "Call us with your questions first",
+   "sec": 3.2,
+   "photo": "founders-900",
+   "wide": true
+  }
+ ],
+ "end": "കണ്ണൂരിലെ സ്വന്തം തോട്ടത്തിൽ നിന്ന്",
+ "phone": "+91 99465 51444",
+ "site": "naikurana.com",
+ "safety": "സ്വാഭാവിക L-DOPA അടങ്ങിയിരിക്കുന്നു. ഉപയോഗിക്കും മുമ്പ് സുരക്ഷാ വിവരങ്ങൾ വായിക്കുക."
+}
