@@ -481,14 +481,32 @@ details.tr summary{cursor:pointer;font-weight:700;color:var(--forest)}
 .ndg .x .ic{width:18px;height:18px}
 .ndg .cta{margin-top:14px}.ndg .btn{min-height:46px;font-size:15.5px;padding:0 18px}
 .ndg form{display:flex;gap:8px;margin-top:12px}.ndg form input{flex:1;min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:inherit}
+.ndg p.fine{font-size:13px;margin-top:8px}.ndg .fine a{text-decoration:underline}
 .ndg-toast{left:18px;bottom:18px;max-width:360px;border-radius:20px;padding:18px 48px 18px 18px;transform:translateY(20px)}
 .ndg-slidein{right:18px;bottom:18px;width:min(380px,calc(100% - 36px));border-radius:24px;padding:24px;transform:translateX(30px)}
-.ndg-popup{left:50%;top:50%;width:min(460px,calc(100% - 32px));border-radius:28px;padding:30px;translate:-50% -50%;transform:scale(.96)}
+/* Popup: centred with auto margins, not translate. The CSS minifier drops `translate` when `transform` is in the same rule. */
+.ndg-popup{inset:0;margin:auto;width:min(480px,calc(100% - 32px));height:fit-content;max-height:calc(100% - 32px);overflow-y:auto;overscroll-behavior:contain;border-radius:28px;padding:28px;transform:translateY(18px)}
+.ndg-popup:focus{outline:0}
+.ndg-popup .top{display:grid;grid-template-columns:112px 1fr;gap:18px;align-items:center;padding-right:40px}
+.ndg-popup .pod{width:112px;height:112px;border-radius:50%;background:var(--mist2);display:grid;place-items:center}
+.ndg-popup .pod img{width:84px;height:auto;transform-origin:70% 8%}
+.ndg-popup h3{font-size:23px;line-height:1.25;margin:0}
+.ndg-popup p{font-size:17px;line-height:1.5}.ndg-popup .top+p{margin-top:16px}
+.ndg-popup .x{top:12px;right:12px;width:44px;height:44px}.ndg-popup .x .ic{width:20px;height:20px}
+.ndg-popup form{flex-direction:column;gap:10px;margin-top:16px}
+.ndg-popup form input{flex:none;width:100%;min-height:54px;border-color:#b9cfb3;border-radius:14px;padding:0 16px;font-size:18px}
+.ndg-popup .btn{width:100%;min-height:54px;font-size:17px}
+.ndg-popup p.fine{font-size:14.5px;margin-top:10px}.ndg-popup .fine a{text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){.ndg-popup.on .pod img{animation:pod-settle 2.4s var(--ease) .2s both}}
+@keyframes pod-settle{0%{transform:rotate(-9deg)}35%{transform:rotate(5deg)}65%{transform:rotate(-2.5deg)}100%{transform:none}}
 .ndg-bar{left:0;right:0;top:0;border-radius:0;padding:12px 56px 12px 18px;text-align:center;background:var(--forest);color:#fff;border:0;transform:translateY(-100%)}
 .ndg-bar p{color:#fff}.ndg-bar .cta{display:inline-flex;margin:0 0 0 12px}
 .ndg-veil{position:fixed;inset:0;background:rgba(10,26,18,.45);z-index:69;opacity:0;transition:opacity .3s;pointer-events:none}
 .ndg-veil.on{opacity:1;pointer-events:auto}
-@media(max-width:700px){.ndg-toast{left:12px;right:12px;bottom:84px;max-width:none}.ndg-slidein{right:12px;bottom:84px}}
+@media(max-width:700px){.ndg-toast{left:12px;right:12px;bottom:84px;max-width:none}.ndg-slidein{right:12px;bottom:84px}
+.ndg-popup{top:auto;bottom:calc(12px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-height:calc(100% - 24px);border-radius:24px;padding:20px}
+.ndg-popup .top{grid-template-columns:80px 1fr;gap:14px}.ndg-popup .pod{width:80px;height:80px}.ndg-popup .pod img{width:60px}
+.ndg-popup h3{font-size:21px}.ndg-popup .top+p{margin-top:12px}.ndg-popup form{margin-top:14px}}
 .empty{text-align:center;padding:40px 0;color:var(--muted)}
 .notfound{text-align:center;padding:clamp(80px,12vw,160px) 0}
 .notfound h1{font-size:clamp(40px,6vw,72px)}
