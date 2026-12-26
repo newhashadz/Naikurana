@@ -192,6 +192,7 @@ export const INFO_PAGES = [
     seo: { title: 'Naikurana Articles: Health, Family and the Farm', keyword: 'naikurana uses', description: 'Simple articles about Naikurana (Mucuna pruriens): names, benefits for men, women and families, the science of L-DOPA, recipes and cultivation.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Learn', h1: 'Learn About Naikurana', intro: 'Simple, honest articles for families: the plant, the science and daily habits.' },
+      { type: 'topic_hub', heading: 'Choose a topic', sub: 'Start with the question you have. Each topic has one main page and short guides around it.' },
       { type: 'articles', heading: 'Latest articles', count: '24' },
       { type: 'lead_magnet' },
     ],
@@ -238,7 +239,7 @@ export const INFO_PAGES = [
         { title: 'L-DOPA is stated per serving', text: 'A number, not "high potency". Ours: [x] mg per serving.' },
         { title: 'A lab report matches your batch', text: 'Scan the QR on our box to see your [batch report](/quality).' },
         { title: 'The FSSAI licence number is on the pack', text: 'And it is valid. Ours: 10021041000321.' },
-        { title: 'All ingredients are listed in full', text: 'Ours: [INGREDIENTS].' },
+        { title: 'All ingredients are listed in full', text: 'Nothing should be hidden behind words like "special blend". Ask the seller if the list is missing.' },
         { title: 'A real address and phone number', text: 'Ours: JJ Herbals, Irikkur, Kannur · +91 99465 51444.' } ] },
       { type: 'proof_rail' },
       { type: 'faq', items: [
@@ -302,7 +303,7 @@ export const INFO_PAGES = [
     seo: { title: 'How to Grow Naikurana (Mucuna Pruriens) in Kerala', keyword: 'naikurana cultivation', description: 'A short guide to growing Naikurana (Mucuna pruriens, velvet bean): climate, sowing, support, care and harvest, from our farm in Kannur.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Cultivation', h1: 'How to Grow Naikurana: A Short Guide From Our Farm', intro: 'What we have learned growing the vine on our land in Kannur.', image: 'canopy', primary: shop },
-      { type: 'steps', heading: 'Six steps', items: [
+      { type: 'steps', heading: 'Step by step', items: [
         { title: 'Climate and land', text: 'A warm, tropical climate; hilly or well-drained land; full sun. [Jayesh to confirm]', image: 'farm-in-bloom' },
         { title: 'When to sow', text: '[SOWING MONTHS, e.g. with the start of the monsoon].' },
         { title: 'Sowing', text: 'Soak the seeds for [x hours]; sow [x cm] deep and [x m] apart.' },

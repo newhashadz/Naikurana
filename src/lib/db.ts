@@ -4,6 +4,9 @@ import { databaseUrl } from './env';
 type Sql = ReturnType<typeof postgres>;
 let client: Sql | null = null;
 let failedAt = 0;
+let lastErrorAt = 0;
+/** True when a read fell back to built-in content since `t` (used to keep such pages out of the page cache). */
+export const dbFailedSince = (t: number) => lastErrorAt >= t || (failedAt > 0 && Date.now() - failedAt < 20_000);
 
 /** Shared Postgres client, or null when no database is configured (public pages then use built-in seed content). */
 export function db(): Sql | null {
@@ -30,6 +33,7 @@ export async function safeRead<T, F = T>(fn: (sql: Sql) => PromiseLike<T>, fallb
   try {
     return await fn(sql);
   } catch (e) {
+    lastErrorAt = Date.now();
     // Only connection problems pause the database for 15 s; a bad query (e.g. odd user input) must not.
     const code = String((e as { code?: string }).code || '');
     const connection = /^(08|57P|53)/.test(code) || /ECONN|ETIMEDOUT|ENOTFOUND|CONNECT_TIMEOUT|CONNECTION_|EAI_AGAIN/.test(code + ' ' + (e as Error).message);

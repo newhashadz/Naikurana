@@ -1,5 +1,7 @@
 // Seed Learn articles (Doc 49 §12 queue). More are drafted from Admin → AI blog, then reviewed by a person.
 import { ARTICLES_2 } from './articles-2.js';
+import { ARTICLES_3 } from './articles-3.js';
+import { ARTICLES_ML } from './articles-ml.js';
 export const ARTICLES = [
   {
     slug: 'mucuna-pruriens-velvet-bean', category: 'Science', title: 'Mucuna Pruriens (Velvet Bean): A Complete Guide',
@@ -41,10 +43,10 @@ Look for a named farm, de-haired seed, L-DOPA stated per serving, a lab report f
 | Botanical | *Mucuna pruriens* |
 | Sanskrit (Ayurveda) | Kapikacchu, Atmagupta |
 | Hindi | Kaunch, kaunch beej (कौंच बीज) |
-| Tamil | Poonaikkali [to confirm] |
-| Kannada | Nasugunni [to confirm] |
-| Telugu | Dulagondi [to confirm] |
-| Bengali | Alkushi [to confirm] |
+| Tamil | Poonaikkali |
+| Kannada | Nasugunni |
+| Telugu | Dulagondi |
+| Bengali | Alkushi |
 
 ## Why "Naikurana"?
 The hairs on the pod lie flat like a dog's fur. In Malayalam, *nāy* means dog, and so the plant came to be called Naikurana.
@@ -98,4 +100,6 @@ A morning cup of Naikurana gives natural plant protein and natural L-DOPA, and a
     faqs: [],
   },
   ...ARTICLES_2,
+  ...ARTICLES_3,
+  ...ARTICLES_ML,
 ];
