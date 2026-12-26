@@ -1,0 +1,55 @@
+{
+ "key": "N08_Sleepy-After-Lunch",
+ "type": "reel",
+ "scenes": [
+  {
+   "big": "ഉച്ച കഴിഞ്ഞാൽ\n*കണ്ണടഞ്ഞു പോകുന്നോ?*",
+   "sub": "Eyes closing after lunch?",
+   "sec": 3.2,
+   "look": "soil"
+  },
+  {
+   "big": "ഊണ് *കൂടിപ്പോയോ?*",
+   "sub": "Was lunch too heavy?",
+   "sec": 2.9,
+   "look": "plain",
+   "num": "1"
+  },
+  {
+   "big": "ഇന്നലെ *ഉറങ്ങിയോ?*",
+   "sub": "Did you sleep well last night?",
+   "sec": 2.9,
+   "look": "soil",
+   "num": "2"
+  },
+  {
+   "big": "രാവിലെ മുതൽ\n*വെള്ളം* കുടിച്ചോ?",
+   "sub": "Any water since morning?",
+   "sec": 2.9,
+   "look": "plain",
+   "num": "3"
+  },
+  {
+   "big": "ഊണു കഴിഞ്ഞ്\n*10 മിനിറ്റ്* നടന്നോ?",
+   "sub": "Ten minutes of walking after lunch?",
+   "sec": 2.9,
+   "look": "soil",
+   "num": "4"
+  },
+  {
+   "big": "എന്നും ഇങ്ങനെയെങ്കിൽ\n*ഡോക്ടറെ* കാണുക",
+   "sub": "If it happens every day, see a doctor",
+   "sec": 3.4,
+   "look": "plain"
+  },
+  {
+   "big": "ഉറങ്ങിപ്പോകുന്ന ആ\n*സഹപ്രവർത്തകന്* അയയ്ക്കൂ",
+   "sub": "Send it to that one colleague",
+   "sec": 3,
+   "look": "sand"
+  }
+ ],
+ "end": "കണ്ണൂരിലെ സ്വന്തം തോട്ടത്തിൽ നിന്ന്",
+ "phone": "",
+ "site": "naikurana.com"
+}

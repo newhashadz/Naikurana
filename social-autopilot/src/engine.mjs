@@ -1,0 +1,256 @@
+// The daily routine: pick → ask on Telegram → post after approval → check → report.
+// Nothing is ever posted without a tap on Approve by a paired person.
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { checkItem, holdsFor } from './rules.mjs';
+import { localDate, localTime, localWeekday, slotMs, addDays, niceDate } from './time.mjs';
+
+const NAMES = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', x: 'X', pinterest: 'Pinterest' };
+const LIMIT = { x: 280, pinterest: 800, instagram: 2200, youtube: 5000, linkedin: 3000, facebook: 5000 };
+const GAP = 5 * 60_000;
+const short = (key) => createHash('sha256').update(key).digest('hex').slice(0, 16); // Telegram allows 64 bytes per button
+
+export function captionFor(item, platform) {
+  const c = item.captions?.[platform] ?? item.captions?.default ?? '';
+  const tags = ['pinterest', 'x', 'facebook', 'linkedin'].includes(platform) ? '' : item.hashtags || '';
+  const link = item.link && ['facebook', 'linkedin', 'youtube'].includes(platform) ? item.link : '';
+  const full = [c, link, tags].filter(Boolean).join('\n\n');
+  return full.length <= LIMIT[platform] ? full : full.slice(0, LIMIT[platform] - 1).replace(/\s+\S*$/, '') + '…';
+}
+
+export function createEngine({ store, telegram, postiz, clients, mediaDir, now = Date.now, website = async () => {}, pairCode = '' }) {
+  const media = (item) => (item.media || []).map((m) => join(mediaDir, m));
+  const tell = async (client, text, rows) => { let last; for (const p of store.people(client)) last = await telegram.send(p.chat_id, text, rows); return last; };
+  const fits = (item, p) => !(p === 'youtube' && item.kind !== 'video');
+  const timeOf = (c, item, p) => item.time || c.platforms[p].time;
+  const wanted = (c, item) => Object.keys(c.platforms).filter((p) => c.platforms[p].mode !== 'off' && fits(item, p) && (!item.platforms || item.platforms.includes(p)));
+
+  // ── content arriving ──
+  function intake(clientId, item) {
+    const c = clients[clientId]; if (!c) throw new Error('Unknown client');
+    if (!/^[\w.-]{2,80}$/.test(item.key || '')) throw new Error('key: 2-80 letters, digits, dot, dash or underscore');
+    if (!['video', 'image', 'carousel'].includes(item.kind)) throw new Error('kind must be video, image or carousel');
+    if (!['product', 'brand', 'education'].includes(item.lane)) throw new Error('lane must be product, brand or education');
+    if (!item.title || !item.captions?.default) throw new Error('title and captions.default are required');
+    if (!item.media?.length || item.media.some((m) => !/^[\w.-]+\.(mp4|jpe?g|png|webp)$/i.test(m))) throw new Error('media must list uploaded file names');
+    if (item.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time)) throw new Error('time must be HH:MM');
+    if ((item.extra || item.only_on_date) && !item.date) throw new Error('extra and only_on_date posts need a date');
+    if (item.date && !/^\d{4}-\d\d-\d\d$/.test(item.date)) throw new Error('date must be YYYY-MM-DD');
+    const problems = checkItem(item, c.rules);
+    if (problems.length) return { ok: false, problems };
+    const holds = holdsFor(item);
+    store.add(clientId, item, holds); store.log(clientId, item.key, 'studio', 'added');
+    return { ok: true, key: item.key, holds };
+  }
+
+  // ── choosing what goes out on a day ──
+  function pick(c, date) {
+    const there = store.onDate(c.id, date);
+    if (there && !there.holds.length) return there;
+    if (there?.holds.length && there.status === 'queued' && !there.data.only_on_date) store.set(c.id, there.key, { date: null, pinned: 0 }); // still held: use something else today
+    const n = store.kv(`picked:${c.id}`) || 0;
+    if (c.repost_every && (n + 1) % c.repost_every === 0) { const r = repost(c, date); if (r) { store.setKv(`picked:${c.id}`, n + 1); return r; } }
+    const next = store.list(c.id, 'queued').find((i) => !i.date && !i.holds.length) || repost(c, date);
+    if (!next) return null;
+    store.setKv(`picked:${c.id}`, n + 1);
+    return store.set(c.id, next.key, { date });
+  }
+  /** Best earlier post that is old enough and has not been repeated yet, as a fresh native upload. */
+  function repost(c, date) {
+    const old = store.list(c.id, 'published').filter((i) => i.data.evergreen && !i.data.repost_of && i.posted_at && Date.parse(i.posted_at) < slotMs(date, '00:00', c.utc_offset_minutes) - c.repost_after_days * 86400_000 && !store.get(c.id, i.key + '.again'));
+    if (!old.length) return null;
+    old.sort((a, b) => (b.posts._score || 0) - (a.posts._score || 0));
+    store.add(c.id, { ...old[0].data, key: old[0].key + '.again', repost_of: old[0].key, date: undefined }, []);
+    return store.set(c.id, old[0].key + '.again', { date });
+  }
+
+  // ── asking ──
+  async function ask(c, row) {
+    const it = row.data, chatRows = [[['✅ Approve and post', `ok:${c.id}:${short(row.key)}`]], [['✏️ Edit caption', `ed:${c.id}:${short(row.key)}`], ['🕒 Another day', `lt:${c.id}:${short(row.key)}`]], [['❌ Do not use', `no:${c.id}:${short(row.key)}`]]];
+    const times = wanted(c, it).map((p) => `${NAMES[p]} ${timeOf(c, it, p)}`).join(' · ');
+    const text = `${c.name} · ${niceDate(row.date)}${it.repost_of ? ' · repeat of an earlier post' : ''}\n${it.title}\n\n${captionFor(it, 'instagram')}\n\nGoes to: ${times}`;
+    let msg;
+    for (const p of store.people(c.id)) {
+      for (const m of media(it)) await telegram.sendMedia(p.chat_id, m);
+      msg = await telegram.send(p.chat_id, text, chatRows);
+    }
+    if (msg) { store.set(c.id, row.key, { status: 'asked', asked_msg: msg.message_id }); store.log(c.id, row.key, 'autopilot', 'asked for approval'); }
+  }
+
+  // ── posting ──
+  async function approve(c, row, who) {
+    const it = row.data;
+    const problems = checkItem(it, c.rules);
+    if (problems.length || row.holds.length) return tell(c.id, `Not posted: ${[...problems, ...row.holds].join('; ')}`);
+    store.set(c.id, row.key, { status: 'approved', approved_by: who }); store.log(c.id, row.key, who, 'approved');
+    return schedule(c, store.get(c.id, row.key));
+  }
+  const working = new Set(); // one run per post at a time, or the minute check could post it twice
+  async function schedule(c, row) {
+    const id = `${c.id}/${row.key}`; if (working.has(id)) return; working.add(id);
+    try { await scheduleOnce(c, store.get(c.id, row.key)); } finally { working.delete(id); }
+  }
+  async function scheduleOnce(c, row) {
+    const it = row.data, posts = { ...row.posts }; let channels = {}, uploaded, coverUp, problem = '';
+    const off = c.utc_offset_minutes; let late = now() + GAP;
+    try { if (!postiz) throw new Error('not set up yet'); channels = await postiz.channels(c.postiz_group); } catch (e) { problem = e.message; }
+    for (const p of wanted(c, it)) {
+      if (posts[p]?.id || posts[p]?.manual) continue; // already done: safe to run again after a crash
+      const cfg = c.platforms[p]; let when = slotMs(row.date, timeOf(c, it, p), off);
+      if (when < now() + GAP) { when = late; late += GAP; }
+      const manual = async (why) => { posts[p] = { manual: true, why, when }; await tell(c.id, `📋 ${NAMES[p]}: please post this one by hand (${why}).\nUse the file above. Caption to copy:`); await tell(c.id, captionFor(it, p)); };
+      if (cfg.mode === 'manual') await manual(cfg.why || 'automatic posting is not approved there yet');
+      else if (problem) { if (/not set up/.test(problem)) await manual('the posting tool is not connected yet'); else posts[p] = { error: problem, when, tries: (posts[p]?.tries || 0) + 1 }; }
+      else if (!channels[p]) await manual('this account is not connected in Postiz yet');
+      else if (p === 'pinterest' && !cfg.board) await manual('no Pinterest board is chosen yet');
+      else if (p === 'pinterest' && it.kind === 'video' && !it.cover) await manual('a Pinterest video needs a cover picture');
+      else {
+        try {
+          if (!uploaded) { uploaded = []; for (const m of media(it)) uploaded.push(await postiz.upload(m)); }
+          let files = uploaded;
+          if (p === 'pinterest' && it.kind === 'video') { coverUp ||= await postiz.upload(join(mediaDir, it.cover)); files = [uploaded[0], coverUp]; }
+          posts[p] = { id: await postiz.schedule({ integration: channels[p], platform: p, item: it, cfg, content: captionFor(it, p), media: files, when }), when };
+        } catch (e) { posts[p] = { error: e.message, when, tries: (posts[p]?.tries || 0) + 1 }; }
+      }
+      store.set(c.id, row.key, { posts });
+    }
+    const vals = Object.entries(posts).filter(([p]) => !p.startsWith('_'));
+    const ok = vals.filter(([, v]) => v.id), bad = vals.filter(([, v]) => v.error);
+    store.set(c.id, row.key, { posts, status: bad.some(([, v]) => v.tries < 3) ? 'approved' : 'scheduled' });
+    const lines = ok.map(([p, v]) => `• ${NAMES[p]} at ${localTime(v.when, off)}`);
+    if (ok.length) await tell(c.id, `✅ Scheduled for ${niceDate(row.date)}: ${it.title}\n${lines.join('\n')}`);
+    const final = bad.filter(([, v]) => v.tries >= 3);
+    if (final.length) await tell(c.id, `⚠️ Could not schedule ${it.title}\n${final.map(([p, v]) => `• ${NAMES[p]}: ${v.error}`).join('\n')}`);
+  }
+
+  // ── checking what really went out ──
+  async function verify(c) {
+    if (!postiz) return;
+    const rows = store.list(c.id, 'scheduled'); if (!rows.length) return;
+    const due = (v) => v.id && !v.url && !v.failed && v.when < now() - 15 * 60_000;
+    const open = rows.filter((r) => Object.values(r.posts).some(due));
+    let live = [];
+    if (open.length) { const w = open.flatMap((r) => Object.values(r.posts).filter((v) => v?.when).map((v) => v.when)); live = await postiz.posts(Math.min(...w) - 86400_000, Math.max(...w) + 86400_000); }
+    for (const r of rows) {
+      const posts = { ...r.posts }; let changed = false;
+      for (const [p, v] of Object.entries(posts)) {
+        if (!v || !due(v)) continue;
+        const m = live.find((x) => x.id === v.id);
+        if (m?.state === 'PUBLISHED') { v.url = m.releaseURL || 'published'; changed = true; if (/^https:/.test(v.url) && ['youtube', 'instagram', 'facebook'].includes(p)) await website(c, { url: v.url, title: r.data.title, description: r.data.captions.english || '' }).catch((e) => store.log(c.id, r.key, 'website', e.message)); }
+        else if (m?.state === 'ERROR' || !m || v.when < now() - 6 * 3600_000) { v.failed = m?.error ? String(m.error).slice(0, 160) : m ? 'still waiting after 6 hours' : 'the post is no longer in Postiz'; changed = true; await tell(c.id, `⚠️ ${NAMES[p]} did not publish “${r.data.title}”: ${v.failed}`); }
+      }
+      const real = Object.entries(posts).filter(([p, v]) => !p.startsWith('_') && v);
+      const done = real.every(([, v]) => v.url || v.failed || v.manual || v.error);
+      if (changed || done) store.set(c.id, r.key, { posts, ...(done ? { status: real.some(([, v]) => v.url || v.manual) ? 'published' : 'failed', posted_at: new Date(now()).toISOString() } : {}) });
+      const links = real.filter(([, v]) => /^https:/.test(v.url || ''));
+      if (done && links.length) await tell(c.id, `🎉 Live: ${r.data.title}\n${links.map(([p, v]) => `${NAMES[p]}: ${v.url}`).join('\n')}`);
+    }
+  }
+
+  // ── weekly numbers (also used to choose which posts deserve a repeat) ──
+  async function report(c) {
+    const since = now() - 8 * 86400_000, rows = store.list(c.id, 'published').filter((r) => r.posted_at && Date.parse(r.posted_at) > since);
+    const out = [];
+    for (const r of rows) {
+      let score = 0;
+      for (const [p, v] of Object.entries(r.posts)) { if (!v?.id || !v.url) continue; try { const a = await postiz.analytics(v.id); for (const m of a || []) if (/view|impression|reach/i.test(m.label)) { score += Number(m.data?.at(-1)?.total) || 0; break; } } catch { /* not every platform has numbers */ } }
+      store.set(c.id, r.key, { posts: { ...r.posts, _score: score } }); out.push([score, r.data.title]);
+    }
+    out.sort((a, b) => b[0] - a[0]);
+    const ready = store.list(c.id, 'queued').filter((i) => !i.holds.length).length, held = store.list(c.id, 'queued').filter((i) => i.holds.length).length;
+    await tell(c.id, `📊 ${c.name}, last 7 days\n${out.length} posts went out.\n${out.slice(0, 5).map(([s, t], i) => `${i + 1}. ${t}: ${s.toLocaleString('en-IN')} views`).join('\n') || 'No posts yet.'}\n\nReady to use: ${ready}. Waiting on you: ${held} (send /holds).`);
+  }
+
+  // ── every minute ──
+  async function tickClient(c) {
+    const off = c.utc_offset_minutes, today = localDate(now(), off), clock = localTime(now(), off);
+    for (const r of store.list(c.id, 'approved')) await schedule(c, r); // finishes anything interrupted
+    await verify(c);
+    // Asked but never answered: the day passes, the post goes back to the queue, nothing is published.
+    for (const r of store.list(c.id, 'asked')) {
+      const slots = wanted(c, r.data).map((p) => slotMs(r.date, timeOf(c, r.data, p), off)); if (!slots.length) continue;
+      if (now() > Math.max(...slots) && r.data.only_on_date) { store.set(c.id, r.key, { status: 'rejected' }); await tell(c.id, `“${r.data.title}” was only for ${niceDate(r.date)} and was not approved in time, so it was not posted.`); }
+      else if (now() > Math.max(...slots)) { store.set(c.id, r.key, { status: 'queued', date: null, pinned: 0, asked_msg: null, reminded: 0 }); await tell(c.id, `“${r.data.title}” was not approved in time, so it was not posted. It will come back on another day.`); }
+      else if (!r.reminded && now() > Math.min(...slots) - 2 * 3600_000) { store.set(c.id, r.key, { reminded: 1 }); await tell(c.id, `⏰ “${r.data.title}” is still waiting for your approval. First posting time today is in under 2 hours.`); }
+    }
+    for (const r of store.list(c.id, 'queued')) if (r.data.only_on_date && r.date < today) store.set(c.id, r.key, { status: 'rejected' }); // its day has passed
+    if (!store.people(c.id).length || clock < c.ask_time) return;
+    for (let d = 0; d <= c.ask_days_ahead; d++) {
+      const date = addDays(today, d);
+      if (d === 0 && Object.values(c.platforms).every((p) => slotMs(date, p.time, off) < now())) continue;
+      if (c.start_date && date < c.start_date) continue;
+      const r = pick(c, date); if (r?.status === 'queued') await ask(c, r);
+      for (const x of store.list(c.id, 'queued')) if (x.data.extra && x.date === date && !x.holds.length) await ask(c, x); // special-day posters, on top of the daily post
+    }
+    if (store.kv(`stock:${c.id}`) !== today) {
+      store.setKv(`stock:${c.id}`, today);
+      const left = store.list(c.id, 'queued').filter((i) => !i.holds.length).length;
+      if (left < c.low_stock_below) await tell(c.id, `📦 Only ${left} finished post${left === 1 ? '' : 's'} left for ${c.name}. New videos are needed.`);
+    }
+    if (localWeekday(now(), off) === c.report_weekday && clock >= c.report_time && store.kv(`report:${c.id}`) !== today) { store.setKv(`report:${c.id}`, today); if (postiz) await report(c); }
+  }
+  let busy = false;
+  async function tick() {
+    if (busy) return; busy = true;
+    try { for (const c of Object.values(clients)) { try { await tickClient(c); } catch (e) { console.error(`${c.id}: ${e.message}`); } } } finally { busy = false; }
+  }
+
+  // ── Telegram buttons and messages ──
+  const byShort = (cid, s) => store.list(cid).find((r) => short(r.key) === s);
+  async function onUpdate(u) {
+    const q = u.callback_query, m = u.message, from = (q || m)?.from; if (!from) return;
+    const mine = store.clientsOf(from.id);
+    if (q) {
+      const [act, cid, s] = String(q.data).split(':');
+      if (!mine.includes(cid) || !clients[cid]) return telegram.answer(q.id, 'You are not an approver for this brand.');
+      const r = byShort(cid, s), c = clients[cid];
+      if (!r || r.status !== 'asked') return telegram.answer(q.id, 'This one is already settled.');
+      if (act === 'ed') { store.setKv(`edit:${from.id}`, { cid, key: r.key }); await telegram.answer(q.id); return telegram.send(q.message.chat.id, 'Send the new caption as one message. It replaces the caption on every platform. Send /cancel to keep the old one.'); }
+      const who = from.username || from.first_name || String(from.id);
+      const settle = async (t) => { await telegram.answer(q.id, t); await telegram.clearButtons(q.message.chat.id, q.message.message_id); };
+      // The new status is saved before anything is awaited, so a second tap finds the post already settled.
+      if (act === 'ok') { const work = approve(c, r, who); await settle('Approved').catch(() => {}); return work; }
+      if (act === 'no') { store.set(cid, r.key, { status: 'rejected' }); store.log(cid, r.key, who, 'rejected'); await settle('Removed'); return tell(cid, `Removed: ${r.data.title}. I will offer another one.`); }
+      if (act === 'lt' && r.data.only_on_date) { store.set(cid, r.key, { status: 'rejected' }); await settle('Removed'); return tell(cid, `“${r.data.title}” only fits ${niceDate(r.date)}, so I removed it.`); }
+      if (act === 'lt') { store.set(cid, r.key, { status: 'queued', date: null, pinned: 0, asked_msg: null, pos: store.list(cid).reduce((a, x) => Math.max(a, x.pos), 0) + 1 }); await settle('Moved'); return tell(cid, `Moved to the end of the list: ${r.data.title}. I will offer another one.`); }
+      return;
+    }
+    const text = (m.text || '').trim(); if (!text) return;
+    const pair = text.match(/^\/pair\s+([a-z0-9-]+)\s+(\S+)/);
+    if (pair) {
+      const tries = store.kv(`tries:${from.id}`) || 0;
+      if (tries >= 5) return;
+      if (!pairCode || pair[2] !== pairCode || !clients[pair[1]] || m.chat.type !== 'private') { store.setKv(`tries:${from.id}`, tries + 1); return telegram.send(m.chat.id, 'That code or brand is not right.'); }
+      store.addPerson(pair[1], from.id, m.chat.id, from.first_name || ''); store.log(pair[1], null, String(from.id), 'paired');
+      return telegram.send(m.chat.id, `Paired with ${clients[pair[1]].name}. You will get each post here for approval.`);
+    }
+    if (!mine.length) return telegram.send(m.chat.id, 'This is a private approval bot. Send /pair <brand> <code> to connect.');
+    const ed = store.kv(`edit:${from.id}`);
+    if (ed && text === '/cancel') { store.setKv(`edit:${from.id}`, null); return telegram.send(m.chat.id, 'Caption kept as it was.'); }
+    if (ed && !text.startsWith('/')) {
+      const r = store.get(ed.cid, ed.key); store.setKv(`edit:${from.id}`, null);
+      if (!r || r.status !== 'asked' || !mine.includes(ed.cid)) return telegram.send(m.chat.id, 'That post is already settled.');
+      const data = { ...r.data, captions: { default: text }, hashtags: /#/.test(text) ? '' : r.data.hashtags };
+      const bad = checkItem(data, clients[ed.cid].rules);
+      if (bad.length) { store.setKv(`edit:${from.id}`, ed); return telegram.send(m.chat.id, `Please change it: ${bad.join('; ')}\nSend it again, or /cancel.`); }
+      store.log(ed.cid, ed.key, String(from.id), 'caption edited');
+      return ask(clients[ed.cid], store.set(ed.cid, ed.key, { data }));
+    }
+    if (text === '/holds') {
+      const l = mine.flatMap((cid) => store.list(cid, 'queued').filter((r) => r.holds.length).map((r) => `• ${r.key}\n   ${r.holds.join('; ')}`));
+      return telegram.send(m.chat.id, l.length ? `Waiting for you:\n${l.join('\n')}\n\nWhen it is settled, send: /release <name>` : 'Nothing is waiting on you.');
+    }
+    const rel = text.match(/^\/release\s+(\S+)/);
+    if (rel) {
+      for (const cid of mine) { const r = store.get(cid, rel[1]); if (r?.holds.length) { store.set(cid, r.key, { holds: [] }); store.log(cid, r.key, String(from.id), 'released: ' + r.holds.join('; ')); return telegram.send(m.chat.id, `Released: ${r.data.title}. You confirmed: ${r.holds.join('; ')}. It will be offered for approval on its turn.`); } }
+      return telegram.send(m.chat.id, 'No waiting post has that name.');
+    }
+    if (text === '/queue') {
+      const l = mine.flatMap((cid) => store.list(cid, 'queued', 'asked', 'approved', 'scheduled').filter((r) => !r.holds.length).slice(0, 15).map((r) => `• ${r.date ? niceDate(r.date) : 'next in line'}: ${r.data.title} (${r.status})`));
+      return telegram.send(m.chat.id, l.length ? l.join('\n') : 'The list is empty.');
+    }
+    if (text === '/stats' && postiz) { for (const cid of mine) await report(clients[cid]); return; }
+    return telegram.send(m.chat.id, 'Commands: /queue (what is coming), /holds (waiting on you), /release <name>, /stats (last 7 days).');
+  }
+  return { intake, tick, onUpdate, pick };
+}

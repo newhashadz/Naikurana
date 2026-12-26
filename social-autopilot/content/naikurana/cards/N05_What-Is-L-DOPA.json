@@ -1,0 +1,40 @@
+{
+ "key": "N05_What-Is-L-DOPA",
+ "type": "reel",
+ "scenes": [
+  {
+   "big": "വിത്തിൽ സ്വാഭാവികമായി\nഉള്ള *L-DOPA*\nഎന്താണ്?",
+   "sub": "What is the L-DOPA in this seed?",
+   "sec": 3.6,
+   "photo": "seeds-800"
+  },
+  {
+   "big": "ചില പയർ വർഗങ്ങളിൽ കാണുന്ന\nഒരു *അമിനോ ആസിഡ്*",
+   "sub": "An amino acid some beans make naturally",
+   "sec": 3.8,
+   "look": "plain"
+  },
+  {
+   "big": "നമ്മുടെ ശരീരവും\nഇത് *ഉണ്ടാക്കുന്നുണ്ട്*",
+   "sub": "Our own body makes it too",
+   "sec": 3.4,
+   "look": "soil"
+  },
+  {
+   "big": "അതുകൊണ്ടാണ്\n*അളവും സുരക്ഷയും*\nപ്രധാനമാകുന്നത്",
+   "sub": "That is why serving size and safety matter",
+   "sec": 3.8,
+   "look": "plain"
+  },
+  {
+   "big": "ചോദ്യമുണ്ടോ?\n*കമന്റിൽ* എഴുതൂ",
+   "sub": "Write your question in the comments",
+   "sec": 3.2,
+   "photo": "grower-800"
+  }
+ ],
+ "end": "കണ്ണൂരിലെ സ്വന്തം തോട്ടത്തിൽ നിന്ന്",
+ "phone": "+91 99465 51444",
+ "site": "naikurana.com",
+ "safety": "സ്വാഭാവിക L-DOPA അടങ്ങിയിരിക്കുന്നു. ഉപയോഗിക്കും മുമ്പ് സുരക്ഷാ വിവരങ്ങൾ വായിക്കുക."
+}
