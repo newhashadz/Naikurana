@@ -10,5 +10,5 @@ export const POST: APIRoute = async ({ request }) => {
   const s = await getSettings();
   const kerala = /^6[789]/.test(pin);
   const fee = (kerala ? s.shipping.kerala_paise : s.shipping.india_paise) / 100;
-  return json({ ok: true, message: `We deliver to ${pin}. Delivery ₹${fee}, usually in ${kerala ? '2 to 4' : s.shipping.delivery_days.replace(' working days', '')} working days after dispatch.` });
+  return json({ ok: true, message: `We deliver to ${pin}. ${fee ? `Delivery ₹${fee}` : 'Free delivery'}, usually in ${kerala ? '2 to 4' : s.shipping.delivery_days.replace(' working days', '')} working days after dispatch.` });
 };

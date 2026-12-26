@@ -8,6 +8,7 @@ import PackForm from './PackForm.astro';
 import { img as resolveImg, defaultSlot, loadMedia, toImg } from '../lib/media';
 import { getCatalog, getArticles } from '../lib/content';
 import { safeRead } from '../lib/db';
+import { articlesByTopic, topicPath } from '../lib/topics';
 import { listVideos, embedUrl, youtubeThumb } from '../lib/videos';
 import { href } from '../lib/site';
 import { rupees, fmtDate, waLink } from '../lib/util';
@@ -31,6 +32,7 @@ const customHero = t === 'home_hero' && !!image?.src && b.image !== 'hero';
 const boxImg = t === 'home_hero' ? await im(b.box_image) : null;
 const arts = t === 'articles' ? await getArticles({ limit: Math.min(12, +(b.count || 3)), category: b.category || undefined }) : [];
 const artImgs = t === 'articles' ? await Promise.all(arts.map((a) => im(a.cover_media_id || a.cover))) : [];
+const hubs = t === 'topic_hub' ? (await articlesByTopic()).filter((x) => x.articles.length) : [];
 const doctors = t === 'doctors' ? await safeRead((sql) => sql`select slug, name, title, qualification, reg_no, focus, languages, bio, photo, active from doctors where published order by sort`, []) : [];
 const docImgs = await Promise.all(doctors.map((d: any) => im(d.photo)));
 const batches = t === 'batches' ? await safeRead((sql) => sql`select batch_no, sku, mfg_date, expiry, ldopa_pct, protein_g, report_url, report_media_id, qc_status from batches where qc_status in ('passed') order by mfg_date desc nulls last limit 20`,
@@ -102,7 +104,7 @@ const yt = (u?: string) => { const m = String(u || '').match(/(?:youtu\.be\/|v=|
 )}
 
 {t === 'quick_answer' && (
-<section class={cls()} id={b.anchor}><div class="wrap narrow"><div class="qa rv"><b class="k">Quick answer</b><Md text={b.text} tag="p" inline /></div></div></section>
+<section class={cls()} id={b.anchor}><div class="wrap narrow"><div class="qa rv"><b class="k">{b.label || 'Quick answer'}</b><Md text={b.text} tag="p" inline /></div></div></section>
 )}
 
 {t === 'richtext' && (
@@ -375,7 +377,7 @@ const yt = (u?: string) => { const m = String(u || '').match(/(?:youtu\.be\/|v=|
   <a class="icard rv" style="--d:2" href={`mailto:${s.site.email}`}><div class="ico"><Icon name="mail" /></div><h3>Email</h3><p>{s.site.email}<br />We reply within one working day.</p></a>
  </div>
  <div class="itx" style="margin-top:28px">
-  <div class="prose rv"><h3>Our address</h3><p>{s.site.legal_entity}<br />{s.site.address}</p><p>FSSAI Lic. No. {s.site.fssai}{s.site.gstin && !s.site.gstin.startsWith('[') && <><br />GSTIN {s.site.gstin}</>}</p><p><b>Grievance officer:</b> {s.site.grievance_officer}, <a href={`mailto:${s.site.grievance_email}`}>{s.site.grievance_email}</a></p></div>
+  <div class="prose rv"><h3>Our address</h3><p>{s.site.legal_entity}<br />{s.site.address}</p><p>FSSAI Lic. No. {s.site.fssai}{s.site.gstin && !s.site.gstin.startsWith('[') && <><br />GSTIN {s.site.gstin}</>}</p><p><b>Grievance officer:</b> {!s.site.grievance_officer.startsWith('[') && `${s.site.grievance_officer}, `}<a href={`mailto:${s.site.grievance_email}`}>{s.site.grievance_email}</a></p></div>
   {b.map && s.site.map_embed && <div class="vid rv" style="aspect-ratio:4/3"><iframe src={s.site.map_embed} title="Map: JJ Herbals, Irikkur, Kannur" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>}
  </div>
 </div></section>
@@ -412,6 +414,16 @@ const yt = (u?: string) => { const m = String(u || '').match(/(?:youtu\.be\/|v=|
 {t === 'articles' && (
 <section class={cls()}><div class="wrap"><Head heading={b.heading} home={home} />
  {arts.length ? <div class="arts">{arts.map((a, i) => <a class="rv" style={`--d:${i % 3}`} href={`/learn/${a.slug}`}><div class="ph">{artImgs[i] ? <Img img={artImgs[i]} sizes="(min-width:760px) 30vw, 92vw" alt="" /> : <img src="/img/seeds-500.webp" width="500" height="500" loading="lazy" alt="" />}</div><div class="tx"><small>{a.category}</small><h3>{a.title}</h3><p>{a.excerpt}</p></div></a>)}</div> : <p class="empty">New articles are coming soon.</p>}
+</div></section>
+)}
+
+{t === 'topic_hub' && hubs.length > 0 && (
+<section class={cls()} id="topics"><div class="wrap"><Head heading={b.heading || 'Choose a topic'} sub={b.sub} home={home} />
+ <div class="grid3">{hubs.map(({ topic, articles }, i) => <div class="icard rv" style={`--d:${i % 3}`}><div class="ico"><Icon name={topic.icon} /></div><h3><a href={topicPath(topic)}>{topic.name}</a></h3>
+   <ul class="tlist">{articles.slice(0, 4).map((a) => <li><a class="lnk-u" href={`/learn/${a.slug}`}>{a.title}</a></li>)}</ul>
+   <a class="lnk" href={topicPath(topic)} aria-label={`All guides: ${topic.name}`}>All guides<Icon name="i-arrow-right" /></a></div>)}
+  <div class="icard rv" lang="ml"><div class="ico"><Icon name="users" /></div><h3><a href="/ml">മലയാളത്തിൽ വായിക്കാം</a></h3><p>ആരോഗ്യ ചോദ്യങ്ങൾക്ക് ലളിതമായ മലയാളം ലേഖനങ്ങൾ.</p><a class="lnk" href="/ml">മലയാളം ലേഖനങ്ങൾ<Icon name="i-arrow-right" /></a></div>
+ </div>
 </div></section>
 )}
 

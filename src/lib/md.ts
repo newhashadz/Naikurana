@@ -23,7 +23,7 @@ export function md(src: string | undefined, linkCtx?: (href: string) => string, 
   const lines = String(src ?? '').replace(/\r/g, '').split('\n');
   const html: string[] = [];
   let i = 0;
-  const slug = (t: string) => t.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const slug = (t: string) => t.toLowerCase().replace(/<[^>]+>/g, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) { i++; continue; }

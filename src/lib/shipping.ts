@@ -20,3 +20,7 @@ export function shippingFor(state: string, pincode: string, rates: { kerala_pais
   if (KERALA_PIN.test(pin) && !SHARES.includes(state)) return { ok: false, error: 'That PIN code is in Kerala. Please choose Kerala as the state.' };
   return { ok: true, zone: 'india', paise: free ? 0 : rates.india_paise };
 }
+
+/** One sentence for the current rates, e.g. "Free delivery in Kerala, ₹100 for the rest of India." */
+export const deliveryLine = (r: { kerala_paise: number; india_paise: number }) =>
+  `${r.kerala_paise ? `Delivery ₹${r.kerala_paise / 100}` : 'Free delivery'} in Kerala, ${r.india_paise ? `₹${r.india_paise / 100}` : 'free'} for the rest of India.`;

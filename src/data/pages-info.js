@@ -36,14 +36,14 @@ export const INFO_PAGES = [
         { q: 'What if I miss a dose?', a: 'Just take the next one at the usual time. Don\'t double up.' },
         { q: 'Can I take it with tea or coffee?', a: '[CLIENT TO CONFIRM].' },
         { q: 'Can I mix it with juice?', a: '[CLIENT TO CONFIRM].' } ] },
-      { type: 'cta_band', heading: 'Ready for your first cup?', text: 'Start with 15 days, or take the 3-month course.', primary: shop, secondary: L('Ask a doctor · ₹100', '/consult') },
+      { type: 'cta_band', heading: 'Ready for your first cup?', text: 'Start with 1 month, or take the 3-month course.', primary: shop, secondary: L('Ask a doctor · ₹100', '/consult') },
     ],
   },
 
   // ─────────────────────────── Product page (top section is built from the Products module) ───────────────────────────
   {
     slug: 'shop/naikurana', template: 'product', status: 'published', system: true, page_code: 'PDP', title: 'Shop: Naikurana',
-    seo: { title: 'Buy Naikurana Powder Online | From Our Farm, from ₹700', keyword: 'buy naikurana', description: 'Buy Naikurana from our own farm in Kannur, Kerala. 15-day, 1-month, 45-day and 3-month packs. Pay by UPI. Delivery across India.' },
+    seo: { title: 'Buy Naikurana Powder Online | From Our Farm, from ₹1,300', keyword: 'buy naikurana', description: 'Buy Naikurana from our own farm in Kannur, Kerala. 1-month and 3-month packs. Pay by UPI. Delivery across India.' },
     blocks: [
       { type: 'proof_rail' },
       { type: 'family', heading: "Who it's for" },
@@ -59,15 +59,15 @@ export const INFO_PAGES = [
         { q: "What is the children's serving?", a: 'One-fourth of the adult serving.' },
         { q: 'How long until I see results?', a: '[CLIENT TO CONFIRM].' },
         { q: 'Will it itch?', a: 'No. We use only de-haired, processed seeds.' },
-        { q: 'What are the delivery charges?', a: '₹100 in Kerala and ₹200 anywhere else in India, one charge per order.' },
+        { q: 'What are the delivery charges?', a: 'Free in Kerala. ₹100 per order anywhere else in India.' },
         { q: "What if it's damaged in transit?", a: 'Send us a photo within 48 hours of delivery and we replace it or refund you in full. See our [refund policy](/policies/refunds).' },
         { q: 'Is it FSSAI licensed?', a: 'Yes. Our FSSAI licence number is printed on every pack and in the footer of this site.' } ] },
-      { type: 'richtext', heading: 'Delivery, returns and manufacturer', body: '**Delivery:** ₹100 in Kerala, ₹200 across India. Dispatched in 1 to 2 working days. See [shipping](/policies/shipping).\n\n**Returns:** damaged, wrong or expired packs replaced or refunded. See [refunds](/policies/refunds).\n\n**Manufacturer:** JJ Herbals, Mini Industrial Estate, Peruvalathuparamba, Irikkur, Kannur, Kerala 670593.\n\n**Storage:** cool, dry place. Close the box after use.' },
+      { type: 'richtext', heading: 'Delivery, returns and manufacturer', body: '**Delivery:** free in Kerala, ₹100 for the rest of India. Dispatched in 1 to 2 working days. See [shipping](/policies/shipping).\n\n**Returns:** damaged, wrong or expired packs replaced or refunded. See [refunds](/policies/refunds).\n\n**Manufacturer:** JJ Herbals, Mini Industrial Estate, Peruvalathuparamba, Irikkur, Kannur, Kerala 670593.\n\n**Storage:** cool, dry place. Close the box after use.' },
     ],
   },
   {
     slug: 'shop', template: 'info', status: 'published', system: true, page_code: 'PRD', title: 'Products',
-    seo: { title: 'Naikurana Products: Herbal Drink Packs, Gifts and Delivery', keyword: 'naikurana products', description: 'All Naikurana products in one place: the herbal health drink in 15-day to 3-month packs, gift packs, and delivery outside India.' },
+    seo: { title: 'Naikurana Products: Herbal Drink Packs, Gifts and Delivery', keyword: 'naikurana products', description: 'All Naikurana products in one place: the herbal health drink in 1-month to 3-month packs, gift packs, and delivery outside India.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Products', h1: 'Naikurana Products', intro: 'One honest product, made from the seeds we grow on our own farm in Kannur. Choose the pack that suits your family.', primary: L('See Naikurana', '/shop/naikurana'), secondary: L('Compare packs', '/shop/compare-packs') },
       { type: 'product_card', heading: 'Naikurana herbal health drink', sub: 'De-haired, processed Naikurana seed powder. Two warm cups a day, in milk or warm water.', default_sku: 'NKR-090' },
@@ -83,7 +83,7 @@ export const INFO_PAGES = [
   },
   {
     slug: 'shop/compare-packs', template: 'info', status: 'published', system: true, page_code: 'CMP', title: 'Compare packs',
-    seo: { title: 'Naikurana Price: Compare Packs and Price per Day', keyword: 'naikurana price', description: 'Compare Naikurana packs: 15 days, 1 month, 45 days and 3 months. Price per day, best for, and a family calculator.' },
+    seo: { title: 'Naikurana Price: Compare Packs and Price per Day', keyword: 'naikurana price', description: 'Compare Naikurana packs: 1 month and 3 months. Price per day, best for, and a family calculator.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Shop', h1: 'Compare Naikurana Packs', intro: 'Price per day, who each pack suits, and how much your family needs.', primary: shop },
       { type: 'compare', heading: 'All packs side by side', calculator: true },
@@ -165,7 +165,7 @@ export const INFO_PAGES = [
         { q: 'Is there a pathyam?', a: 'No strict diet, except when taken for sperm health: see the [food guidance](/benefits/male-fertility#food-guidance).' },
         { q: 'Does lifestyle matter?', a: 'Yes. Results depend on food habits, exercise, clothing and routine.' } ] },
       { type: 'faq', heading: 'Orders, delivery and payment', items: [
-        { q: 'What are the delivery charges?', a: '₹100 in Kerala, ₹200 anywhere else in India.' },
+        { q: 'What are the delivery charges?', a: 'Free in Kerala, ₹100 per order anywhere else in India.' },
         { q: 'How can I pay?', a: 'UPI first, plus cards and net banking, all through Razorpay.' },
         { q: 'My payment failed but money was taken.', a: 'It is refunded automatically in 5 to 7 working days. Contact us if you don\'t see it.' },
         { q: 'Can I order from abroad?', a: 'We deliver within India. See [order from abroad](/international) to send a pack home.' } ] },
@@ -192,6 +192,7 @@ export const INFO_PAGES = [
     seo: { title: 'Naikurana Articles: Health, Family and the Farm', keyword: 'naikurana uses', description: 'Simple articles about Naikurana (Mucuna pruriens): names, benefits for men, women and families, the science of L-DOPA, recipes and cultivation.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Learn', h1: 'Learn About Naikurana', intro: 'Simple, honest articles for families: the plant, the science and daily habits.' },
+      { type: 'topic_hub', heading: 'Choose a topic', sub: 'Start with the question you have. Each topic has one main page and short guides around it.' },
       { type: 'articles', heading: 'Latest articles', count: '24' },
       { type: 'lead_magnet' },
     ],
@@ -238,7 +239,7 @@ export const INFO_PAGES = [
         { title: 'L-DOPA is stated per serving', text: 'A number, not "high potency". Ours: [x] mg per serving.' },
         { title: 'A lab report matches your batch', text: 'Scan the QR on our box to see your [batch report](/quality).' },
         { title: 'The FSSAI licence number is on the pack', text: 'And it is valid. Ours: 10021041000321.' },
-        { title: 'All ingredients are listed in full', text: 'Ours: [INGREDIENTS].' },
+        { title: 'All ingredients are listed in full', text: 'Nothing should be hidden behind words like "special blend". Ask the seller if the list is missing.' },
         { title: 'A real address and phone number', text: 'Ours: JJ Herbals, Irikkur, Kannur · +91 99465 51444.' } ] },
       { type: 'proof_rail' },
       { type: 'faq', items: [
@@ -302,7 +303,7 @@ export const INFO_PAGES = [
     seo: { title: 'How to Grow Naikurana (Mucuna Pruriens) in Kerala', keyword: 'naikurana cultivation', description: 'A short guide to growing Naikurana (Mucuna pruriens, velvet bean): climate, sowing, support, care and harvest, from our farm in Kannur.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Cultivation', h1: 'How to Grow Naikurana: A Short Guide From Our Farm', intro: 'What we have learned growing the vine on our land in Kannur.', image: 'canopy', primary: shop },
-      { type: 'steps', heading: 'Six steps', items: [
+      { type: 'steps', heading: 'Step by step', items: [
         { title: 'Climate and land', text: 'A warm, tropical climate; hilly or well-drained land; full sun. [Jayesh to confirm]', image: 'farm-in-bloom' },
         { title: 'When to sow', text: '[SOWING MONTHS, e.g. with the start of the monsoon].' },
         { title: 'Sowing', text: 'Soak the seeds for [x hours]; sow [x cm] deep and [x m] apart.' },
@@ -335,8 +336,8 @@ We deliver to addresses **within India**. For delivery outside India, contact us
 
 ## Delivery charges
 One charge per order, including GST:
-- **₹100** for addresses in Kerala
-- **₹200** for addresses anywhere else in India
+- **Free** for addresses in Kerala
+- **₹100** for addresses anywhere else in India
 
 The charge is shown at checkout before you pay.
 
@@ -449,19 +450,17 @@ const lp = (slug, code, title, h1, intro, sku, extra = []) => ({
     { type: 'faq', items: [
       { q: 'Who can take it?', a: 'Men, women, elderly parents and children (one-fourth serving). Not for pregnant women or breastfeeding mothers.' },
       { q: 'How do I take it?', a: 'Twice a day, in boiled milk, diluted milk or warm water.' },
-      { q: 'What does delivery cost?', a: '₹100 in Kerala, ₹200 across India.' } ] },
+      { q: 'What does delivery cost?', a: 'Free in Kerala, ₹100 for the rest of India.' } ] },
     { type: 'cta_band', heading: 'From our farm to your home', primary: L('Order now', `/checkout?sku=${sku}&src=lp-${slug}`), secondary: wa(code) },
   ],
 });
 
 export const LANDING_PAGES = [
-  lp('sample', 'SMP', 'Try Naikurana for 15 Days – ₹700 Sample Box', "Try our farm's Naikurana for 15 days.", 'Grown on our own Kerala farm, processed in our own facility, lab-tested. 15-day box, ₹700, delivered to your door.', 'NKR-015', [
-    { type: 'list', heading: 'Why start with 15 days', style: 'tiles', items: [{ text: '**Low commitment.** See if it fits your routine.' }, { text: '**Easy to take.** Two warm cups a day.' }, { text: '**Upgrade and save.** The 3-month pack is the best value per day.' }] }]),
   lp('3-months', 'UPG', 'Naikurana 3-Month Pack – Best Value per Day', 'Three months of Naikurana, at the best price per day.', 'The length of the studies, in one pack. Two warm cups a day for the whole course.', 'NKR-090'),
   lp('from-our-farm', 'FARM', 'Naikurana From Our Own Farm in Kannur', 'From our own farm in Kannur, to your cup.', 'We grow it, de-hair it, test it and pack it ourselves. Meet the family behind Naikurana.', 'NKR-030', [
     { type: 'video', heading: 'Our farm', file: '/img/farm-mist.mp4', poster: 'farm-mist-poster', title: 'Our Naikurana farm in Kannur', transcript: 'Morning mist over the Naikurana vines at our farm in Kannur.' }]),
   lp('gift-from-home', 'GCC', 'Send Naikurana Home – A Gift From the Gulf', 'Living abroad? Send health home.', 'Order a box for your parents in India. Free gift note. Delivered anywhere in India.', 'NKR-030'),
-  lp('not-the-pod', 'ITCH', 'Naikurana Without the Itch – De-Haired Seed', "No itch. We've already dealt with the pod.", 'The pod hairs are what make Naikurana itch. We remove them carefully, so only the clean seed reaches your cup.', 'NKR-015'),
-  lp('ask-a-doctor', 'DOC', 'Ask an Ayurvedic Doctor – ₹100 Private Call', 'Not sure yet? Ask our doctor first.', 'A private ₹100 call with a BAMS doctor, credited to your first order.', 'NKR-015', [
+  lp('not-the-pod', 'ITCH', 'Naikurana Without the Itch – De-Haired Seed', "No itch. We've already dealt with the pod.", 'The pod hairs are what make Naikurana itch. We remove them carefully, so only the clean seed reaches your cup.', 'NKR-030'),
+  lp('ask-a-doctor', 'DOC', 'Ask an Ayurvedic Doctor – ₹100 Private Call', 'Not sure yet? Ask our doctor first.', 'A private ₹100 call with a BAMS doctor, credited to your first order.', 'NKR-030', [
     { type: 'cta_band', heading: 'Book a private call', text: '₹100, credited to your first order.', primary: L('Book a consultation', '/consult/book') }]),
 ];

@@ -60,7 +60,7 @@ export const ENTITIES: Record<string, Entity> = {
       { name: 'name', label: 'Internal name', type: 'text', required: true },
       { name: 'kind', label: 'Style', type: 'select', options: ['toast', 'slidein', 'popup', 'bar'], required: true },
       { name: 'title', label: 'Title', type: 'text', required: true, max: 80 }, { name: 'body', label: 'Text', type: 'textarea', max: 240 },
-      { name: 'cta_label', label: 'Button text', type: 'text', max: 40 }, { name: 'cta_url', label: 'Button link', type: 'text', help: 'e.g. /shop/naikurana?pack=NKR-015 or /consult/book' },
+      { name: 'cta_label', label: 'Button text', type: 'text', max: 40 }, { name: 'cta_url', label: 'Button link', type: 'text', help: 'e.g. /shop/naikurana?pack=NKR-030 or /consult/book' },
       { name: 'collect_lead', label: 'Ask for WhatsApp number instead of a link (saved to Leads)', type: 'bool' },
       { name: 'trigger', label: 'Show when', type: 'select', options: ['time', 'scroll', 'exit', 'idle', 'cart'], help: 'time = after N seconds · scroll = after N% of the page · exit = when leaving · idle = no activity for N seconds · cart = cart has items' },
       { name: 'trigger_value', label: 'N (seconds or %)', type: 'number' },

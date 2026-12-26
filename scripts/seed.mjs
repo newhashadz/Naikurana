@@ -22,11 +22,11 @@ const ALT = {
   hero: 'Rows of Naikurana vines on a trellis at our farm in Kannur, with ripe pods hanging from the canopy',
   box: 'Naikurana by JJ Herbals herbal food supplement box', farm: 'Young Naikurana vines growing on trellis lines at our farm in Kannur',
   founders: 'Jayesh and Teena at the Naikurana farm in Kannur', seeds: 'A heap of dried Naikurana seeds', pod: 'A curved Naikurana pod with golden-brown hairs',
-  'b-men': 'A man in his fifties walking outdoors in the morning', 'b-testo': 'A man in his forties exercising outdoors', 'b-fert': 'A young couple smiling together at home',
-  'b-gym': 'A man training with weights in a gym', 'b-women': 'A woman relaxing with a warm cup at home', 'b-sugar': 'A man checking his health routine at the breakfast table',
-  'b-office': 'An office worker at a desk with a warm drink', 'b-family': 'Three generations of a Kerala family together', cta: 'A warm cup of Naikurana in milk on a wooden table',
+  'b-men': 'A grower reaching up to pick ripe Naikurana pods from the canopy', 'b-testo': 'A grower sitting under Naikurana vines heavy with ripe pods', 'b-fert': 'Ripe golden-brown Naikurana pods hanging from the vine',
+  'b-gym': 'Rows of Naikurana vines with ripe pods inside the farm shed', 'b-women': 'A woman holding up a bunch of Naikurana pods at the farm', 'b-sugar': 'Dried brown Naikurana seeds heaped on a white tile',
+  'b-office': 'Misty morning over newly planted Naikurana land in Kannur', 'b-family': 'A Kerala family with their son under a canopy of Naikurana pods', cta: 'Wide view of the Naikurana farm on a misty morning',
   harvest: 'Harvesting ripe Naikurana pods by hand', grower: 'Jayesh checking the Naikurana vines', rows: 'Trellised rows of Naikurana vines on hilly land in Kannur',
-  canopy: 'Naikurana canopy with pods hanging from the vines', pods: 'Bunches of Naikurana pods on the vine', family: 'A family sharing warm cups of Naikurana',
+  canopy: 'Naikurana canopy with pods hanging from the vines', pods: 'Bunches of Naikurana pods on the vine', family: 'A mother, father and son standing under Naikurana vines at the farm',
   'farm-in-bloom': 'Naikurana vines in bloom at the farm', 'hand-harvest': 'Hand-harvesting Naikurana pods wearing gloves', 'pods-closeup': 'Close-up of hairy Naikurana pods',
   'seeds-processing': 'Naikurana seeds being cleaned and processed', 'vines-farm-rows': 'Naikurana vines climbing trellis rows', 'vines-harvest-team': 'The harvest team among the Naikurana vines',
   'vines-inspecting-pods': 'Inspecting ripe pods on the Naikurana vines', 'pods-sway-poster': 'Naikurana pods swaying on the vine', 'farm-mist-poster': 'Morning mist over the Naikurana farm',
@@ -80,9 +80,9 @@ for (const a of ARTICLES) {
   const [cover] = await sql`select id from media where filename = ${a.cover} limit 1`;
   // New seed articles can be scheduled (publish_at) so they go live one by one through the cron, with an editor able to stop them.
   const at = a.publish_in_days != null ? new Date(Date.now() + a.publish_in_days * 864e5) : null;
-  await sql`insert into articles (slug, title, excerpt, category, tags, body_md, faqs, sources, related_page, target_keyword, seo, status, cover_media_id, published_at, publish_at, author, reviewed_by, updated_by)
+  await sql`insert into articles (slug, title, excerpt, category, tags, body_md, faqs, sources, related_page, target_keyword, seo, status, cover_media_id, published_at, publish_at, author, reviewed_by, updated_by, lang, alt_slug)
     values (${a.slug}, ${a.title}, ${a.excerpt}, ${a.category}, ${a.tags || []}, ${a.body_md}, ${sql.json(a.faqs || [])}, ${sql.json(a.sources || [])}, ${a.related_page}, ${a.target_keyword}, ${sql.json(a.seo || {})},
-      ${at ? 'in_review' : 'published'}, ${cover?.id || null}, ${at ? null : new Date()}, ${at}, 'Naikurana team', ${a.reviewed_by || null}, 'seed')
+      ${at ? 'in_review' : 'published'}, ${cover?.id || null}, ${at ? null : new Date()}, ${at}, 'Naikurana team', ${a.reviewed_by || null}, 'seed', ${a.lang || 'en'}, ${a.alt_slug || null})
     on conflict (slug) do nothing`;
 }
 
@@ -93,10 +93,8 @@ const [prod] = await sql`insert into products (slug, name, subtitle, category_li
     ${sql.json({ ingredients: '[INGREDIENTS]', serving: '[SERVING]', ldopa_per_serving: '[x mg]', servings_per_day: 2, shelf_life: '[SHELF_LIFE]', storage: 'Cool, dry place. Close the box after use.', net_qty: '[NET QTY]' })}, '[HSN]')
   on conflict (slug) do update set slug = excluded.slug returning id`;
 const packs = [
-  ['NKR-015', '15-Day Pack', '15 days', 15, 70000, 'Start here', 'Trying it for the first time', 1],
   ['NKR-030', '1 Month Pack', '1 month', 30, 130000, null, 'One person, one month', 2],
-  ['NKR-045', '45-Day Pack', '45 days', 45, 190000, null, 'A couple, or a longer routine', 3],
-  ['NKR-090', '3 Month Pack', '3 months', 90, 366000, 'Best value', 'A family, or the full 3-month course', 4],
+  ['NKR-090', '3 Month Pack', '3 months', 90, 360000, 'Best value', 'A family, or the full 3-month course', 4],
 ];
 for (const [sku, label, short, days, price, badge, best, sort] of packs) {
   await sql`insert into product_variants (product_id, sku, label, short, days, servings, price_paise, badge, best_for, sort, stock, gst_rate_bp)
@@ -109,21 +107,21 @@ await sql`insert into batches (batch_no, sku, mfg_date, expiry, ldopa_pct, prote
 
 // ── Offers (Doc 51 §2.3a) ──
 await sql`insert into coupons (code, description, kind, value, min_order_paise, skus, per_phone_limit, active)
-  values ('UPGRADE200', '₹200 off a 1-month or 3-month pack (sample buyers)', 'fixed', 20000, 100000, ${['NKR-030', 'NKR-090']}, 1, true),
+  values ('UPGRADE200', '₹200 off a 1-month or 3-month pack', 'fixed', 20000, 100000, ${['NKR-030', 'NKR-090']}, 1, true),
          ('WELCOME5', '5% off your first order', 'percent', 5, 0, '{}', 1, false)
   on conflict do nothing`;
 
 // ── Site furniture ──
 if ((await sql`select count(*)::int c from announcements`)[0].c === 0) {
   await sql`insert into announcements (text, link, sort) values
-    ('Herbal food supplement from our own farm in Kannur. Delivery ₹100 in Kerala, ₹200 across India.', '/shop/naikurana', 1),
+    ('Herbal food supplement from our own farm in Kannur. Free delivery in Kerala, ₹100 for the rest of India.', '/shop/naikurana', 1),
     ('For the whole family: men, women, elders and children (one-fourth serving).', '/benefits', 2),
     ('Pay easily with UPI.', '/shop/naikurana', 3)`;
 }
 const redirects = [
   ['/what-is-naikurana', '/'], ['/research', '/science/l-dopa-and-dopamine'], ['/safety', '/how-to-use#who-should-not-take'],
   ['/our-farm', '/about#our-farm'], ['/mucuna-pruriens', '/learn/mucuna-pruriens-velvet-bean'],
-  ['/products', '/shop/naikurana'], ['/blog', '/learn'], ['/privacy-policy', '/policies/privacy'], ['/terms', '/policies/terms'],
+  ['/lp/sample', '/shop/naikurana'], ['/products', '/shop/naikurana'], ['/blog', '/learn'], ['/privacy-policy', '/policies/privacy'], ['/terms', '/policies/terms'],
   ['/refund-policy', '/policies/refunds'], ['/shipping-policy', '/policies/shipping'], ['/contact-us', '/contact'], ['/about-us', '/about'],
 ];
 for (const [f, t] of redirects) await sql`insert into redirects (from_path, to_path, code) values (${f}, ${t}, 301) on conflict do nothing`;
@@ -134,7 +132,7 @@ if ((await sql`select count(*)::int c from nudges`)[0].c === 0) {
   await sql`insert into nudges (name, kind, title, body, cta_label, cta_url, trigger, trigger_value, pages, audience, frequency, priority, active) values
    ('Doctor call on benefit pages', 'slidein', 'Have a private question?', 'Talk to our Ayurvedic doctor for ₹100. The fee comes back as a coupon on your first order.', 'Book a call', '/consult/book', 'scroll', 55, '/benefits/*', 'all', 'day', 5, true),
    ('First-visit guide', 'popup', 'Free: Kerala Health Food Guide', '20 foods and habits for energy, strength and family health. We send it on WhatsApp.', 'Send me the guide', '', 'exit', 0, '*', 'new', 'week', 3, true),
-   ('Sample nudge on home', 'toast', 'New to Naikurana?', 'Start with the 15-day pack, ₹700.', 'See the 15-day pack', '/shop/naikurana?pack=NKR-015', 'time', 25, '/', 'new', 'session', 1, true),
+   ('Pack nudge on home', 'toast', 'New to Naikurana?', 'Start with the 1-month pack, or take the 3-month pack for the best price per day.', 'See the packs', '/shop/naikurana', 'time', 25, '/', 'new', 'session', 1, true),
    ('Cart reminder', 'bar', 'Your cart is waiting', 'Finish your order in under a minute. Pay by UPI.', 'Go to checkout', '/checkout', 'cart', 0, '*', 'all', 'session', 10, true)`;
   await sql`update nudges set collect_lead = true where name = 'First-visit guide'`;
 }

@@ -22,6 +22,10 @@ export function crumbsFor(slug: string, title: string): [string, string][] {
   });
   return out;
 }
+export const collectionLd = (name: string, url: string, items: { title: string; url: string }[], lang = 'en-IN') => ({
+  '@type': 'CollectionPage', '@id': url + '#page', url, name, inLanguage: lang, isPartOf: { '@id': siteUrl() + '/#web' },
+  mainEntity: { '@type': 'ItemList', itemListElement: items.map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.title, url: abs(x.url) })) },
+});
 export const breadcrumbLd = (c: [string, string][]) => ({
   '@type': 'BreadcrumbList', itemListElement: c.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(url) })),
 });
@@ -39,7 +43,11 @@ export function howToLd(page: Page) {
 export function webPageLd(page: Page, url: string) {
   return { '@type': 'WebPage', '@id': url + '#page', url, name: page.seo?.title || page.title, description: page.seo?.description, isPartOf: { '@id': siteUrl() + '/#web' }, inLanguage: 'en-IN', dateModified: page.updated_at };
 }
-export function productLd(product: Product, variants: Variant[], rating?: { avg: number; n: number } | null) {
+const rate = (paise: number, region?: string) => ({
+  '@type': 'OfferShippingDetails', shippingRate: { '@type': 'MonetaryAmount', value: (paise / 100).toFixed(0), currency: 'INR' }, shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN', ...(region ? { addressRegion: region } : {}) },
+  deliveryTime: { '@type': 'ShippingDeliveryTime', handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' }, transitTime: { '@type': 'QuantitativeValue', minValue: 3, maxValue: 7, unitCode: 'DAY' } },
+});
+export function productLd(product: Product, variants: Variant[], rating?: { avg: number; n: number } | null, ship: { kerala_paise: number; india_paise: number } = { kerala_paise: 0, india_paise: 10000 }) {
   const url = abs('/shop/naikurana');
   const active = variants.filter((v) => v.active);
   const valid = new Date(Date.now() + 180 * 864e5).toISOString().slice(0, 10);
@@ -54,18 +62,19 @@ export function productLd(product: Product, variants: Variant[], rating?: { avg:
       offers: { '@type': 'Offer', url: `${url}?pack=${v.sku}`, priceCurrency: 'INR', price: (v.price_paise / 100).toFixed(2), priceValidUntil: valid,
         availability: v.track_stock && v.stock <= 0 ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition',
         seller: { '@id': siteUrl() + '/#org' },
-        shippingDetails: { '@type': 'OfferShippingDetails', shippingRate: { '@type': 'MonetaryAmount', value: '200', currency: 'INR' }, shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
-          deliveryTime: { '@type': 'ShippingDeliveryTime', handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' }, transitTime: { '@type': 'QuantitativeValue', minValue: 3, maxValue: 7, unitCode: 'DAY' } } },
+        shippingDetails: [rate(ship.kerala_paise, 'KL'), rate(ship.india_paise)],
         hasMerchantReturnPolicy: { '@type': 'MerchantReturnPolicy', applicableCountry: 'IN', returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow', merchantReturnDays: 2, returnMethod: 'https://schema.org/ReturnByMail', returnFees: 'https://schema.org/FreeReturn', merchantReturnLink: abs('/policies/refunds') } },
     })),
   };
 }
+/** Only a named person counts as a reviewer; automatic labels must never be shown as a medical or editorial review. */
+export const realReviewer = (r?: string | null) => !!r && !/auto|editorial|\bAI\b|team/i.test(r);
 export function articleLd(a: Article, url: string, image?: string) {
   return {
-    '@type': 'BlogPosting', '@id': url + '#article', headline: a.title, description: a.excerpt, url, mainEntityOfPage: url, inLanguage: 'en-IN',
+    '@type': 'BlogPosting', '@id': url + '#article', headline: a.title, description: a.excerpt, url, mainEntityOfPage: url, inLanguage: a.lang === 'ml' ? 'ml-IN' : 'en-IN',
     image: image ? [abs(image)] : [abs('/img/seeds-800.webp')], datePublished: a.published_at, dateModified: a.updated_at || a.published_at,
     author: { '@type': a.author && a.author !== 'Naikurana team' ? 'Person' : 'Organization', name: a.author || 'Naikurana team' },
-    ...(a.reviewed_by ? { reviewedBy: { '@type': 'Person', name: a.reviewed_by } } : {}),
+    ...(realReviewer(a.reviewed_by) ? { reviewedBy: { '@type': 'Person', name: a.reviewed_by } } : {}),
     publisher: { '@id': siteUrl() + '/#org' }, keywords: [a.target_keyword, ...(a.tags || [])].filter(Boolean).join(', '),
   };
 }

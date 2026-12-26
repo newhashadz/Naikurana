@@ -22,7 +22,7 @@ const out = (v: Variant) => v.track_stock && v.stock <= 0;
   </fieldset>
   {qty && <div class="field" style="margin-top:18px"><span class="lbl">Quantity</span><div class="qty"><button type="button" data-q="-1" aria-label="One less"><Icon name="i-minus" /></button><input name="qty" value="1" inputmode="numeric" aria-label="Quantity" /><button type="button" data-q="1" aria-label="One more"><Icon name="i-plus" /></button></div></div>}
   <div class="price" aria-live="polite"><b data-price>{sel && rupees(sel.price_paise)}</b><span data-day>{sel && `${rupees(Math.round(sel.price_paise / sel.days / 100) * 100)} a day, incl. GST`}</span></div>
-  <p class="ship">{shipNote || 'Delivery ₹100 in Kerala, ₹200 across India. Pay by UPI, card or net banking.'}</p>
+  <p class="ship">{shipNote || 'Free delivery in Kerala, ₹100 for the rest of India. Pay by UPI, card or net banking.'}</p>
   <div class="pbtn">
     <button class="btn b-main" type="submit">Add to cart<Icon name="i-shopping-bag" /></button>
     {buyNow ? <a class="btn b-line" data-buynow href={`/checkout?sku=${sel?.sku}&qty=1`}>Buy now</a> : <a class="btn b-wa" href={waLink(whatsapp, waCode)} target="_blank" rel="noopener" data-ev="wa_click"><Icon brand name="whatsapp" />Order on WhatsApp</a>}

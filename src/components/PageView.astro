@@ -10,11 +10,14 @@ import { safeRead } from '../lib/db';
 import { crumbsFor, breadcrumbLd, faqLd, howToLd, webPageLd, productLd } from '../lib/seo';
 import { img } from '../lib/media';
 import { mdText } from '../lib/md';
+import { scrubBlocks } from '../lib/scrub';
+import { topicForPage, articlesInTopic } from '../lib/topics';
 import homeCss from '../styles/home.css?raw';
 
 interface Props { page: Page; preview?: boolean }
 const { page: raw, preview = false } = Astro.props;
-const page = { ...raw, blocks: (raw.blocks || []).filter((b: any) => !b.hidden) } as Page; // "Hide this section" in the editor
+const shown = (raw.blocks || []).filter((b: any) => !b.hidden); // "Hide this section" in the editor
+const page = { ...raw, blocks: preview ? shown : scrubBlocks(shown) } as Page; // unfinished [notes] never reach visitors
 const s = await prepare(Astro);
 const isHome = page.template === 'home';
 const url = siteUrl() + (page.slug ? '/' + page.slug : '/');
@@ -22,13 +25,22 @@ const firstHero = page.blocks.find((b) => b.type === 'page_hero') as any;
 const crumbs = isHome ? [] : crumbsFor(page.slug, (firstHero?.h1 && page.template !== 'product' ? page.title : page.title).replace(/^Shop: /, ''));
 const catalog = page.template === 'product' ? await getCatalog() : null;
 const rating = page.template === 'product' ? await safeRead(async (sql) => { const [r] = await sql`select avg(rating)::float avg, count(*)::int n from reviews where status = 'approved'`; return r?.n ? (r as any) : null; }, null) : null;
+// Topic pages: list the guides around this page just before the closing banner.
+const topic = page.template === 'landing' ? null : topicForPage('/' + page.slug);
+if (topic) {
+  const guides = (await articlesInTopic(topic)).slice(0, 6);
+  if (guides.length) {
+    const at = page.blocks.map((b) => b.type).lastIndexOf('cta_band');
+    page.blocks.splice(at < 0 ? page.blocks.length : at, 0, { type: 'related', heading: 'Guides on this topic', items: guides.map((g) => ({ title: g.title, text: g.excerpt, url: `/learn/${g.slug}` })) });
+  }
+}
 const ld: unknown[] = [webPageLd(page, url)];
 if (!isHome) ld.push(breadcrumbLd(crumbs));
 const fq = faqLd(page.blocks as any); if (fq) ld.push(fq);
 const ht = howToLd(page); if (ht) ld.push(ht);
 const vg = (page.blocks as any[]).find((b) => b.type === 'video_gallery');
 if (vg) ld.push(...videoLd(await listVideos(String(vg.collections || '').split(',').map((x: string) => x.trim()).filter(Boolean), 20), siteUrl()));
-if (catalog) ld.push(productLd(catalog.product, catalog.variants, rating));
+if (catalog) ld.push(productLd(catalog.product, catalog.variants, rating, s.shipping));
 const ogRef = page.seo?.og_image || firstHero?.image || (isHome ? 'box' : null);
 const og = ogRef ? await img(ogRef) : null;
 const desc = page.seo?.description || mdText(firstHero?.intro || '').slice(0, 158);

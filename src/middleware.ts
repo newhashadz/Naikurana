@@ -4,6 +4,7 @@ import { getSession, needsMfaStep, mustEnrollMfa, can } from './lib/auth';
 import { isProd } from './lib/env';
 import { clientIp } from './lib/ratelimit';
 import { isProbe, strike, isBlocked } from './lib/shield';
+import { cacheable, cached, cacheGeneration, flushPages, isRefresh, keep } from './lib/pagecache';
 
 // Security headers for every response (CSP allows only our own scripts plus Razorpay Checkout and YouTube embeds).
 function securityHeaders(h: Headers, admin: boolean) {
@@ -32,11 +33,15 @@ function securityHeaders(h: Headers, admin: boolean) {
 let redirectCache: { at: number; map: Map<string, { to: string; code: number }> } | null = null;
 async function redirects() {
   if (redirectCache && Date.now() - redirectCache.at < 60_000) return redirectCache.map;
+  if (redirectCache) { const old = redirectCache; old.at = Date.now(); void loadRedirects(); return old.map; } // refresh in the background
+  return loadRedirects();
+}
+async function loadRedirects() {
   const rows = await safeRead((sql) => sql<{ from_path: string; to_path: string; code: number }[]>`select from_path, to_path, code from redirects where active`, []);
   redirectCache = { at: Date.now(), map: new Map(rows.map((r) => [r.from_path.toLowerCase(), { to: r.to_path, code: r.code }] as [string, { to: string; code: number }])) };
   return redirectCache.map;
 }
-export const clearRedirectCache = () => { redirectCache = null; };
+export const clearRedirectCache = () => { redirectCache = null; flushPages(); };
 
 const plain = (body: string, status: number) => {
   const h = new Headers({ 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
@@ -81,6 +86,14 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     }
   }
 
+  // Public pages: send the finished copy at once when there is one (see lib/pagecache.ts).
+  const useCache = !isAdmin && cacheable(ctx.request, url);
+  if (useCache && !isRefresh(ctx.request)) {
+    const hit = cached(path);
+    if (hit) return hit;
+  }
+  const gen = cacheGeneration(), startedAt = Date.now();
+
   if (isAdmin) {
     const s = await getSession(ctx.cookies);
     ctx.locals.staff = s;
@@ -103,5 +116,5 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   const h = res.headers;
   securityHeaders(h, isAdmin);
   if (path.startsWith('/api/') && !h.has('Cache-Control')) { h.set('Cache-Control', 'no-store'); h.set('Netlify-CDN-Cache-Control', 'no-store'); }
-  return res;
+  return useCache ? keep(path, res, gen, startedAt) : res;
 });

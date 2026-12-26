@@ -1,0 +1,36 @@
+---
+// Topic page: one health question area, its main page and every guide around it (see src/data/topics.js).
+import Site from '../../../layouts/Site.astro';
+import Block from '../../../components/Block.astro';
+import { articlesByTopic, topicPath } from '../../../lib/topics';
+import { getArticles } from '../../../lib/content';
+import { cachePublic } from '../../../lib/cache';
+import { prepare } from '../../../lib/site';
+import { img } from '../../../lib/media';
+import { siteUrl } from '../../../lib/env';
+import { breadcrumbLd, collectionLd } from '../../../lib/seo';
+
+const all = await articlesByTopic();
+const here = all.find((x) => x.topic.slug === Astro.params.topic);
+if (!here) return Astro.rewrite('/404');
+const { topic, articles } = here;
+cachePublic(Astro.response.headers, ['articles', 'topics']);
+const s = await prepare(Astro);
+const url = siteUrl() + topicPath(topic);
+const cover = await img(topic.image);
+const crumbs: [string, string][] = [['Home', '/'], ['Articles', '/learn'], [topic.name, topicPath(topic)]];
+const slugs = new Set(articles.map((a) => a.slug));
+const ml = (await getArticles({ limit: 200, lang: 'ml', light: true })).filter((a) => a.alt_slug && slugs.has(a.alt_slug));
+const mainInList = articles.some((a) => `/learn/${a.slug}` === topic.pillar);
+const cards = [...(mainInList ? [] : [{ title: `${topic.name}: the main guide`, text: 'The full page on this topic, with the studies, the serving and common questions.', url: topic.pillar }]),
+  ...articles.map((a) => ({ title: a.title, text: a.excerpt, url: `/learn/${a.slug}` }))];
+const ld = [collectionLd(topic.h1, url, cards), breadcrumbLd(crumbs)];
+---
+<Site title={topic.title} description={topic.description} ogImage={cover?.src} jsonld={ld}>
+ <Block b={{ type: 'page_hero', eyebrow: 'Health topics', h1: topic.h1, intro: topic.intro, image: topic.image }} s={s} first crumbs={crumbs} />
+ <Block b={{ type: 'quick_answer', text: topic.answer }} s={s} idx={1} />
+ <Block b={{ type: 'related', heading: 'Guides on this topic', items: cards }} s={s} idx={2} />
+ {ml.length > 0 && <div lang="ml"><Block b={{ type: 'related', heading: 'മലയാളത്തിൽ വായിക്കാം', items: ml.map((a) => ({ title: a.title, text: a.excerpt, url: `/learn/${a.slug}` })) }} s={s} idx={3} /></div>}
+ <Block b={{ type: 'related', heading: 'Other topics', tint: true, items: all.filter((x) => x.topic.slug !== topic.slug && x.articles.length).map((x) => ({ title: x.topic.name, text: x.topic.description, url: topicPath(x.topic) })) }} s={s} idx={4} />
+ <div class="blk"><div class="wrap narrow"><p class="foot">{s.site.disclaimer}</p></div></div>
+</Site>

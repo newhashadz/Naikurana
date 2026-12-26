@@ -4,7 +4,7 @@ import { shippingFor } from './shipping';
 
 export interface CartItem { sku: string; qty: number }
 export interface Quote {
-  ok: boolean; error?: string; field?: string;
+  ok: boolean; error?: string; field?: string; gone?: string; // gone = a SKU we no longer sell, so the browser can drop it
   lines: { variant_id: string; sku: string; name: string; unit: number; qty: number; gst_rate_bp: number; total: number }[];
   subtotal: number; discount: number; coupon: null | { id: string; code: string; description: string | null }; couponError?: string;
   shipping: number; zone?: string; total: number;
@@ -17,7 +17,7 @@ export async function quote(sql: Sql, items: CartItem[], opts: { state?: string;
     select id, sku, label, price_paise, gst_rate_bp, active, stock, track_stock from product_variants where sku in ${sql(skus)}`;
   for (const it of items) {
     const v = vs.find((x) => x.sku === it.sku && x.active);
-    if (!v) return { ...q, error: `Pack ${it.sku} is not available.` };
+    if (!v) return { ...q, error: 'That pack is no longer sold. Please choose another pack.', gone: it.sku };
     if (v.track_stock && v.stock < it.qty) return { ...q, error: `Sorry, only ${Math.max(0, v.stock)} of the ${v.label} left.` };
     q.lines.push({ variant_id: v.id, sku: v.sku, name: `Naikurana ${v.label}`, unit: v.price_paise, qty: it.qty, gst_rate_bp: v.gst_rate_bp, total: v.price_paise * it.qty });
   }

@@ -12,7 +12,7 @@ noStore(Astro.response.headers);
     <p class="foot" style="margin-top:16px"><a class="lnk" href="/shop/naikurana"><Icon name="i-arrow-left" />Keep shopping</a></p></div>
    <aside class="sum" aria-live="polite">
     <h2 style="font-size:22px;margin-bottom:14px">Order summary</h2>
-    <dl><dt>Subtotal</dt><dd id="st">–</dd><dt>Delivery</dt><dd>Added at checkout (₹100 Kerala, ₹200 India)</dd></dl>
+    <dl><dt>Subtotal</dt><dd id="st">–</dd><dt>Delivery</dt><dd>Free in Kerala, ₹100 for the rest of India</dd></dl>
     <a class="btn b-main" id="go" href="/checkout" style="width:100%;margin-top:18px">Go to checkout<Icon name="i-arrow-right" /></a>
     <p class="foot">Pay by UPI, card or net banking on the next step. Prices include GST.</p>
    </aside>
@@ -22,6 +22,7 @@ noStore(Astro.response.headers);
  (()=>{const L=document.getElementById('lines'),st=document.getElementById('st'),go=document.getElementById('go');const inr=p=>'₹'+(p/100).toLocaleString('en-IN');
  const draw=async()=>{const items=nkCart.get();if(!items.length){L.innerHTML='';const li=document.createElement('li');li.className='empty';li.style.display='block';li.innerHTML='Your cart is empty. <a class="lnk-u" href="/shop/naikurana">Choose a pack</a>.';L.append(li);st.textContent='₹0';go.hidden=true;return}
   const r=await fetch('/api/cart/quote',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({items})});const q=await r.json();
+  if(q.gone){nkCart.set(nkCart.get().filter(x=>x.sku!==q.gone));await draw();const li=document.createElement('li');li.className='msg err';li.textContent=q.error;L.prepend(li);return}
   L.innerHTML='';if(!q.ok){const li=document.createElement('li');li.className='msg err';li.textContent=q.error||q.message||'Some items are unavailable.';L.append(li)}
   for(const l of q.lines||[]){const li=document.createElement('li');li.innerHTML='<img src="/img/box-360.webp" width="72" height="72" alt=""><div><div class="t"></div><div class="m"></div><div class="ctl"><div class="qty"><button type="button" data-d="-1" aria-label="One less"><svg class="ic"><use href="/icons.svg#i-minus"/></svg></button><input readonly aria-label="Quantity"><button type="button" data-d="1" aria-label="One more"><svg class="ic"><use href="/icons.svg#i-plus"/></svg></button></div><button class="rmv" type="button">Remove</button></div></div><b class="lt"></b>';
    li.querySelector('.t').textContent=l.name;li.querySelector('.m').textContent=inr(l.unit)+' each';li.querySelector('input').value=l.qty;li.querySelector('.lt').textContent=inr(l.total);
