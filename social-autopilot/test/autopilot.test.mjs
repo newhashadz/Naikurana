@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createServer } from 'node:http';
+import { openStore } from '../src/store.mjs';
+import { createEngine, captionFor } from '../src/engine.mjs';
+import { createPostiz } from '../src/postiz.mjs';
+import { createTelegram } from '../src/telegram.mjs';
+import { createHttp } from '../src/server.mjs';
+import { loadClients, normaliseClient } from '../src/config.mjs';
+import { checkItem, hasWord } from '../src/rules.mjs';
+
+const body = async (req) => { const c = []; for await (const b of req) c.push(b); return Buffer.concat(c); };
+const listen = (fn) => new Promise((ok) => { const s = createServer(fn); s.unref().listen(0, () => ok([s, `http://127.0.0.1:${s.address().port}`])); });
+const ist = (s) => Date.parse(s + '+05:30');
+const base = normaliseClient({ ...loadClients().naikurana, start_date: '2026-12-28', platforms: {
+  youtube: { time: '18:00', mode: 'manual', why: 'not approved' }, instagram: { time: '19:30', mode: 'postiz' }, facebook: { time: '20:00', mode: 'postiz' }, pinterest: { time: '20:30', mode: 'postiz', board: 'b1' }, linkedin: { time: '21:00', mode: 'postiz' } } });
+const vid = (key, more = {}) => ({ key, kind: 'video', lane: 'brand', title: `Title ${key}`, captions: { default: `Caption ${key}` }, hashtags: '#kerala', media: ['a.mp4'], cover: 'a.jpg', evergreen: true, ...more });
+
+/** Real HTTP servers standing in for Telegram and Postiz, so the wire format is exercised too. */
+async function world({ client = base, start = '2026-12-28T10:01:00', pair = true, website } = {}) {
+  const w = { t: ist(start), tg: [], posts: new Map(), site: [], failPlatform: null, down: false, uploads: 0 };
+  const dir = mkdtempSync(join(tmpdir(), 'ap-')); writeFileSync(join(dir, 'a.mp4'), 'video'); writeFileSync(join(dir, 'a.jpg'), 'pic');
+  let n = 0;
+  const [tgS, tgUrl] = await listen(async (req, res) => { const raw = (await body(req)).toString(); const method = req.url.split('/').pop(); let j = null; try { j = JSON.parse(raw); } catch { /* form */ } w.tg.push({ method, j, raw }); res.end(JSON.stringify({ ok: true, result: { message_id: ++n } })); });
+  const [pzS, pzUrl] = await listen(async (req, res) => {
+    const say = (code, o) => { res.statusCode = code; res.end(JSON.stringify(o)); };
+    if (w.down) return say(503, { msg: 'down' });
+    if (req.headers.authorization !== 'KEY') return say(401, { msg: 'Invalid API key' });
+    const raw = await body(req), u = new URL(req.url, 'http://x');
+    if (u.pathname === '/integrations') return say(200, ['instagram', 'facebook', 'pinterest'].map((id) => ({ id: 'i-' + id, identifier: id, disabled: false, customer: { name: 'Naikurana' } })).concat({ id: 'other', identifier: 'linkedin', disabled: false, customer: { name: 'Another Client' } }));
+    if (u.pathname === '/upload') { w.uploads++; return say(201, { id: 'm' + w.uploads, path: `https://s/${w.uploads}.${/filename="[^"]+\.mp4"/.test(raw.toString()) ? 'mp4' : 'jpg'}` }); }
+    if (u.pathname === '/posts' && req.method === 'POST') { const b = JSON.parse(raw); if (b.posts[0].settings.__type === w.failPlatform) return say(400, { msg: 'token expired' }); const id = 'p' + (w.posts.size + 1); w.posts.set(id, { id, b, state: 'QUEUE' }); return say(201, [{ postId: id, integration: b.posts[0].integration.id }]); }
+    if (u.pathname === '/posts') return say(200, { posts: [...w.posts.values()].map(({ id, state, releaseURL, error }) => ({ id, state, releaseURL, error })) });
+    if (u.pathname.startsWith('/analytics/post/')) return say(200, [{ label: 'Views', data: [{ total: '120', date: 'x' }] }]);
+    say(404, {});
+  });
+  w.store = openStore();
+  w.engine = createEngine({ store: w.store, telegram: createTelegram({ token: 'T', base: tgUrl }), postiz: createPostiz({ url: pzUrl, key: 'KEY' }), clients: { naikurana: client }, mediaDir: dir, now: () => w.t, pairCode: 'secret', website: website || (async (_c, v) => { w.site.push(v); }) });
+  w.dir = dir; w.close = () => { tgS.close(); pzS.close(); };
+  w.say = (text, id = 7) => w.engine.onUpdate({ message: { from: { id, first_name: 'E' }, chat: { id: id * 10, type: 'private' }, text } });
+  w.tap = (act, id = 7) => { const m = w.tg.findLast((x) => x.j?.reply_markup?.inline_keyboard?.length); const d = m.j.reply_markup.inline_keyboard.flat().find((b) => b.callback_data.startsWith(act + ':')).callback_data; return w.engine.onUpdate({ callback_query: { id: 'q', from: { id, first_name: 'E' }, data: d, message: { chat: { id: 70 }, message_id: 1 } } }); };
+  w.texts = () => w.tg.filter((x) => x.method === 'sendMessage').map((x) => x.j.text);
+  if (pair) await w.say('/pair naikurana secret');
+  return w;
+}
+const one = { ...base, ask_days_ahead: 0 };
+
+test('whole path: ask, approve, schedule at the right times, verify, website, live message', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); await w.engine.tick();
+  assert.equal(w.posts.size, 0, 'nothing is posted before approval');
+  assert.ok(w.tg.some((x) => x.method === 'sendVideo'));
+  await w.tap('ok');
+  const p = [...w.posts.values()].map((x) => x.b);
+  assert.deepEqual(p.map((b) => [b.posts[0].settings.__type, b.date]), [['instagram', '2026-12-28T14:00:00.000Z'], ['facebook', '2026-12-28T14:30:00.000Z'], ['pinterest', '2026-12-28T15:00:00.000Z']]);
+  assert.equal(p[2].posts[0].value[0].image.length, 2, 'Pinterest gets the cover picture');
+  assert.equal(p[0].posts[0].value[0].content, '<p>Caption v1</p><p></p><p>#kerala</p>');
+  assert.equal(w.uploads, 2, 'the video is uploaded once');
+  const manual = w.texts().filter((t) => t.includes('by hand')); assert.equal(manual.length, 2, 'YouTube by setting, LinkedIn because only another client has it');
+  w.t = ist('2026-12-28T22:00:00'); for (const x of w.posts.values()) { x.state = 'PUBLISHED'; x.releaseURL = 'https://site/' + x.id; }
+  await w.engine.tick();
+  assert.equal(w.store.get('naikurana', 'v1').status, 'published');
+  assert.equal(w.site.length, 2); assert.ok(w.texts().at(-1).startsWith('🎉 Live')); w.close();
+});
+test('no answer: nothing is posted, one reminder, the post returns to the queue', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); await w.engine.tick();
+  w.t = ist('2026-12-28T16:30:00'); await w.engine.tick(); await w.engine.tick(); assert.equal(w.texts().filter((t) => t.startsWith('⏰')).length, 1);
+  w.t = ist('2026-12-28T21:30:00'); await w.engine.tick(); assert.equal(w.posts.size, 0); assert.equal(w.store.get('naikurana', 'v1').status, 'queued'); w.close();
+});
+test('late approval still posts, a few minutes apart', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); await w.engine.tick(); w.t = ist('2026-12-28T20:15:00'); await w.tap('ok');
+  assert.deepEqual([...w.posts.values()].map((x) => x.b.date.slice(11, 16)), ['14:55', '15:00', '15:00']); w.close();
+});
+test('strangers cannot approve, pair without the code, or read the queue', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); await w.engine.tick();
+  await w.tap('ok', 99); assert.equal(w.posts.size, 0);
+  for (let i = 0; i < 6; i++) await w.say('/pair naikurana nope', 99); await w.say('/pair naikurana secret', 99); assert.equal(w.store.people('naikurana').length, 1, 'locked after 5 wrong codes');
+  await w.say('/queue', 99); assert.match(w.texts().at(-1), /private approval bot/); w.close();
+});
+test('tapping approve twice posts once', async () => { const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); await w.engine.tick(); await Promise.all([w.tap('ok'), w.tap('ok'), w.engine.tick()]); await w.engine.tick(); assert.equal(w.posts.size, 3); w.close(); });
+test('Postiz down: retried without double posting, then reported', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); await w.engine.tick(); w.down = true; await w.tap('ok'); assert.equal(w.store.get('naikurana', 'v1').status, 'approved');
+  w.down = false; await w.engine.tick(); assert.equal(w.posts.size, 3); assert.equal(w.store.get('naikurana', 'v1').status, 'scheduled');
+  const x = await world({ client: one }); x.failPlatform = 'instagram'; x.engine.intake('naikurana', vid('v1')); await x.engine.tick(); await x.tap('ok'); for (let i = 0; i < 4; i++) await x.engine.tick();
+  assert.equal(x.posts.size, 2); assert.equal(x.texts().filter((t) => t.includes('token expired')).length, 1); w.close(); x.close();
+});
+test('a post that fails on the platform is reported', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); await w.engine.tick(); await w.tap('ok'); w.t = ist('2026-12-28T22:00:00');
+  for (const x of w.posts.values()) Object.assign(x, x.b.posts[0].settings.__type === 'facebook' ? { state: 'ERROR', error: 'expired login' } : { state: 'PUBLISHED', releaseURL: 'https://s/1' });
+  await w.engine.tick(); assert.ok(w.texts().some((t) => t.includes('Facebook did not publish') && t.includes('expired login'))); w.close();
+});
+test('held posts are skipped until released', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('doc', { holds: ['Doctor consent'] })); w.engine.intake('naikurana', vid('free')); await w.engine.tick();
+  assert.equal(w.store.get('naikurana', 'free').status, 'asked'); assert.equal(w.store.get('naikurana', 'doc').status, 'queued');
+  await w.say('/release doc'); await w.tap('no'); await w.engine.tick(); assert.equal(w.store.get('naikurana', 'doc').status, 'asked'); w.close();
+});
+test('special-day poster comes on top of the daily post and never on another day', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); w.engine.intake('naikurana', vid('day', { kind: 'image', media: ['a.jpg'], date: '2026-12-28', extra: true, only_on_date: true, time: '08:00' })); w.t = ist('2026-12-28T10:01:00');
+  await w.engine.tick(); assert.equal(w.store.list('naikurana', 'asked').length, 2); w.t = ist('2026-12-28T21:30:00'); await w.engine.tick(); assert.equal(w.store.get('naikurana', 'day').status, 'rejected'); assert.equal(w.store.get('naikurana', 'v1').status, 'queued'); w.close();
+});
+test('caption edit is checked, then used', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); await w.engine.tick(); await w.tap('ed'); await w.say('A miracle seed'); assert.match(w.texts().at(-1), /miracle/); await w.say('A better line'); await w.tap('ok');
+  assert.match([...w.posts.values()][0].b.posts[0].value[0].content, /A better line/); w.close();
+});
+test('repeats: only old, evergreen posts, once each', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); await w.engine.tick(); await w.tap('ok'); w.t = ist('2026-12-28T22:00:00'); for (const x of w.posts.values()) Object.assign(x, { state: 'PUBLISHED', releaseURL: 'https://s/1' }); await w.engine.tick();
+  w.t = ist('2027-01-10T10:01:00'); await w.engine.tick(); assert.equal(w.store.get('naikurana', 'v1.again'), undefined);
+  w.t = ist('2027-02-20T10:01:00'); await w.engine.tick(); assert.equal(w.store.get('naikurana', 'v1.again').status, 'asked'); w.close();
+});
+test('wording rules', () => {
+  const r = base.rules, c = (o) => checkItem({ lane: 'brand', title: 'x', captions: { default: 'ok' }, ...o }, r);
+  assert.equal(c({}).length, 0); assert.equal(c({ captions: { default: 'Boosts' } }).length, 0); assert.ok(c({ captions: { default: 'an energy boost' } }).length);
+  assert.ok(c({ title: 'Sperm count' }).length); assert.equal(c({ lane: 'education', title: 'Sperm count, explained by a doctor' }).length, 0);
+  assert.ok(c({ lane: 'education', hashtags: '#naikurana' }).length); assert.ok(c({ lane: 'product' }).length, 'safety line'); assert.ok(c({ captions: { default: 'വന്ധ്യതയ്ക്ക്' } }).length); assert.ok(c({ link: 'https://naikurana.com/benefits/x' }).length);
+  assert.ok(hasWord('100% pure', '100%'));
+});
+test('captions fit each platform', () => { assert.ok(captionFor(vid('a', { captions: { default: 'word '.repeat(200) } }), 'x').length <= 280); });
+test('upload API: token, file names, unknown media, compliance answer', async () => {
+  const w = await world(); const s = createHttp({ engine: w.engine, store: w.store, clients: { naikurana: base }, mediaDir: w.dir, token: 'TK' }); s.unref(); await new Promise((r) => s.listen(0, r)); const u = `http://127.0.0.1:${s.address().port}/autopilot`, a = { authorization: 'Bearer TK' };
+  assert.equal((await fetch(u + '/items/naikurana')).status, 403); assert.equal((await fetch(u + '/health')).status, 200);
+  assert.equal((await fetch(u + '/media/new.mp4', { method: 'PUT', headers: a, body: 'x' })).status, 200); assert.equal((await fetch(u + '/media/..%2Fx.mp4', { method: 'PUT', headers: a, body: 'x' })).status, 404);
+  const post = (i) => fetch(u + '/items/naikurana', { method: 'POST', headers: a, body: JSON.stringify(i) });
+  assert.equal((await post(vid('n1', { media: ['missing.mp4'] }))).status, 400); assert.equal((await post(vid('n1', { media: ['new.mp4'] }))).status, 200); assert.equal((await post(vid('n2', { title: 'miracle' }))).status, 422); s.close(); w.close();
+});

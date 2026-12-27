@@ -1,0 +1,11 @@
+{
+  "id": "client-name",
+  "name": "Client Name",
+  "postiz_group": "Client Name",
+  "ask_time": "10:00",
+  "platforms": {
+    "instagram": { "time": "19:30", "mode": "postiz" },
+    "facebook": { "time": "20:00", "mode": "postiz" }
+  },
+  "rules": { "blocked": ["guaranteed", "100%"] }
+}

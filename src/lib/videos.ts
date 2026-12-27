@@ -2,7 +2,9 @@
 // Only the link is stored: the video plays from the platform, so it costs no space on our server.
 // New uploads on the brand's YouTube channel can be pulled in automatically from its public feed (no API key).
 import { db, safeRead } from './db';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { getSettings } from './settings';
+import { check } from './compliance';
 
 export type Platform = 'youtube' | 'instagram' | 'facebook';
 export interface Video {
@@ -67,6 +69,29 @@ export async function listVideos(collections: string[] = [], limit = 24): Promis
     order by sort desc, coalesce(published_on, created_at::date) desc, created_at desc limit ${limit}`, []);
 }
 
+/** True when a title and description pass the wording check with nothing blocked and nothing to review. */
+async function clean(...text: (string | null)[]) { const c = await check(text.filter(Boolean).join('\n')); return !c.blocked.length && !c.review.length; }
+
+// ───── The posting robot adds a Reel here once it is live ─────
+/** This token can only add a video link. It is separate from the blog writer's token. */
+export async function pushAuthorized(req: Request) {
+  const want = String((await getSettings() as any).videos?.push_token_hash || '');
+  const got = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  if (!/^[a-f0-9]{64}$/.test(want) || got.length < 32) return false;
+  return timingSafeEqual(createHash('sha256').update(got).digest(), Buffer.from(want, 'hex'));
+}
+export async function pushVideo(b: { url?: unknown; title?: unknown; description?: unknown }) {
+  const p = parseVideoUrl(String(b.url || '')), title = String(b.title || '').trim().slice(0, 200), desc = String(b.description || '').trim().slice(0, 600) || null;
+  if (!p) throw new Error('That is not a YouTube, Instagram or Facebook video link');
+  if (!title) throw new Error('A title is needed');
+  const sql = db(); if (!sql) throw new Error('No database');
+  const active = await clean(title, desc);
+  const res = await sql`insert into videos (platform, kind, url, video_id, title, description, thumbnail, collection, published_on, source, active, created_by)
+    values (${p.platform}, ${p.kind}, ${p.url}, ${p.video_id}, ${title}, ${desc}, ${p.platform === 'youtube' ? youtubeThumb(p.video_id) : null}, 'gallery', current_date, 'manual', ${active}, 'Posting robot')
+    on conflict (url) do nothing returning id`;
+  return { ok: true, added: res.length > 0, shown: res.length > 0 && active };
+}
+
 // ───── Automatic import from the YouTube channel feed ─────
 let lastImport = 0;
 const decode = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
@@ -93,7 +118,7 @@ export async function importYoutubeFeed({ force = false } = {}) {
     const isShort = link.includes('/shorts/');
     const url = isShort ? `https://www.youtube.com/shorts/${id}` : `https://www.youtube.com/watch?v=${id}`;
     const res = await sql`insert into videos (platform, kind, url, video_id, title, description, thumbnail, collection, published_on, source, active, created_by)
-      values ('youtube', ${isShort ? 'short' : 'video'}, ${url}, ${id}, ${title}, ${desc}, ${youtubeThumb(id)}, ${String(st.import_collection || 'gallery')}, ${published}, 'youtube_feed', ${!!st.auto_show}, 'YouTube feed')
+      values ('youtube', ${isShort ? 'short' : 'video'}, ${url}, ${id}, ${title}, ${desc}, ${youtubeThumb(id)}, ${String(st.import_collection || 'gallery')}, ${published}, 'youtube_feed', ${!!st.auto_show && await clean(title, desc)}, 'YouTube feed')
       on conflict (url) do nothing returning id`;
     if (res.length) added++;
   }

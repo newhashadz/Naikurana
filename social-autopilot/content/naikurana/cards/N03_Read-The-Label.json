@@ -1,0 +1,49 @@
+{
+ "key": "N03_Read-The-Label",
+ "type": "reel",
+ "scenes": [
+  {
+   "big": "ഹെർബൽ പൊടി വാങ്ങും മുമ്പ്\nലേബലിൽ *4 കാര്യം*",
+   "sub": "4 things to find on any herbal powder label",
+   "sec": 3.4,
+   "look": "sand"
+  },
+  {
+   "big": "*FSSAI* ലൈസൻസ് നമ്പർ",
+   "sub": "A 14-digit licence number",
+   "sec": 3,
+   "look": "plain",
+   "num": "1"
+  },
+  {
+   "big": "*ബാച്ച്* നമ്പറും തീയതിയും",
+   "sub": "Batch number, packed on, best before",
+   "sec": 3.2,
+   "look": "soil",
+   "num": "2"
+  },
+  {
+   "big": "*ചേരുവകൾ* മുഴുവൻ",
+   "sub": "The full list of ingredients",
+   "sec": 3,
+   "look": "plain",
+   "num": "3"
+  },
+  {
+   "big": "*ആർക്ക് പാടില്ല*\nഎന്ന മുന്നറിയിപ്പ്",
+   "sub": "A clear line on who should not use it",
+   "sec": 3.4,
+   "look": "soil",
+   "num": "4"
+  },
+  {
+   "big": "കടയിൽ പോകുമ്പോൾ നോക്കാൻ\n*സേവ്* ചെയ്തോളൂ",
+   "sub": "Save this for your next shopping trip",
+   "sec": 3.2,
+   "look": "sand"
+  }
+ ],
+ "end": "കണ്ണൂരിലെ സ്വന്തം തോട്ടത്തിൽ നിന്ന്",
+ "phone": "",
+ "site": "naikurana.com"
+}

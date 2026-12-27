@@ -1,0 +1,12 @@
+{
+ "key": "T04_Truth",
+ "type": "poster",
+ "site": "naikurana.com",
+ "scenes": [
+  {
+   "look": "sand",
+   "big": "കുറച്ചു പറയുക.\n*സത്യം* പറയുക.",
+   "sub": "Say less. Say what is true."
+  }
+ ]
+}

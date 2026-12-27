@@ -1,0 +1,43 @@
+{
+ "key": "N07_Check-That-Forward",
+ "type": "reel",
+ "scenes": [
+  {
+   "big": "\"ഇത് കഴിച്ചാൽ എല്ലാം മാറും\"\n*ഫോർവേഡ്* കിട്ടിയോ?",
+   "sub": "Got one of those health forwards?",
+   "sec": 3.6,
+   "look": "sand",
+   "size": 80
+  },
+  {
+   "big": "ആരാണ് പറയുന്നത്?\n*പേരുണ്ടോ?*",
+   "sub": "Who says so? Is there a name?",
+   "sec": 3.2,
+   "look": "plain",
+   "num": "1"
+  },
+  {
+   "big": "*പേടിപ്പിക്കുകയോ*\nതിരക്കുകൂട്ടുകയോ ആണോ?",
+   "sub": "Is it scaring you or rushing you?",
+   "sec": 3.4,
+   "look": "soil",
+   "num": "2"
+  },
+  {
+   "big": "ഡോക്ടറെ കാണേണ്ട\nഎന്ന് പറയുന്നുണ്ടോ?\n*വിടുക*",
+   "sub": "Does it say skip the doctor? Let it go",
+   "sec": 3.8,
+   "look": "plain",
+   "num": "3"
+  },
+  {
+   "big": "ഫാമിലി ഗ്രൂപ്പിലേക്ക്\nഇത് *ഫോർവേഡ്* ചെയ്യൂ",
+   "sub": "Now forward this one to the family group",
+   "sec": 3.4,
+   "look": "sand"
+  }
+ ],
+ "end": "കണ്ണൂരിലെ സ്വന്തം തോട്ടത്തിൽ നിന്ന്",
+ "phone": "",
+ "site": "naikurana.com"
+}

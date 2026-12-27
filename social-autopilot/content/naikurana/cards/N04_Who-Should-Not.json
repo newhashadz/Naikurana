@@ -1,0 +1,45 @@
+{
+ "key": "N04_Who-Should-Not",
+ "type": "reel",
+ "scenes": [
+  {
+   "big": "നായ്ക്കുരണ *എല്ലാവർക്കും*\nഉള്ളതല്ല",
+   "sub": "Naikurana is not meant for everybody",
+   "sec": 3.4,
+   "photo": "canopy-1600"
+  },
+  {
+   "big": "ഗർഭിണികൾ,\n*മുലയൂട്ടുന്ന* അമ്മമാർ",
+   "sub": "Not in pregnancy or while breastfeeding",
+   "sec": 3.6,
+   "look": "plain",
+   "num": "1"
+  },
+  {
+   "big": "പാർക്കിൻസൺസ്, രക്തസമ്മർദ്ദം,\nവിഷാദം എന്നിവയ്ക്ക്\n*ഗുളിക കഴിക്കുന്നവർ*",
+   "sub": "On tablets for these? Ask your doctor first",
+   "sec": 4.4,
+   "look": "soil",
+   "num": "2",
+   "size": 76
+  },
+  {
+   "big": "സംശയമുണ്ടോ?\nആദ്യം *ഡോക്ടറോട്*",
+   "sub": "Not sure? Your doctor first, us later",
+   "sec": 3.4,
+   "look": "plain",
+   "num": "3"
+  },
+  {
+   "big": "ഇത് തുറന്നു പറയുന്നവരിൽ നിന്ന്\n*വാങ്ങുക*",
+   "sub": "Buy from people who tell you this openly",
+   "sec": 3.6,
+   "photo": "founders-900",
+   "wide": true
+  }
+ ],
+ "end": "കണ്ണൂരിലെ സ്വന്തം തോട്ടത്തിൽ നിന്ന്",
+ "phone": "+91 99465 51444",
+ "site": "naikurana.com",
+ "safety": "സ്വാഭാവിക L-DOPA അടങ്ങിയിരിക്കുന്നു. ഉപയോഗിക്കും മുമ്പ് സുരക്ഷാ വിവരങ്ങൾ വായിക്കുക."
+}

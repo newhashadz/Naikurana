@@ -1,0 +1,27 @@
+{
+  "id": "naikurana",
+  "name": "Naikurana",
+  "postiz_group": "Naikurana",
+  "start_date": "2026-12-28",
+  "ask_time": "10:00",
+  "ask_days_ahead": 2,
+  "low_stock_below": 5,
+  "repost_every": 10,
+  "repost_after_days": 45,
+  "website_api": "https://naikurana.com/api/videos/add",
+  "platforms": {
+    "youtube": { "time": "18:00", "mode": "manual", "why": "YouTube has not approved our own app yet" },
+    "x": { "time": "18:30", "mode": "postiz" },
+    "instagram": { "time": "19:30", "mode": "postiz" },
+    "facebook": { "time": "20:00", "mode": "postiz" },
+    "pinterest": { "time": "20:30", "mode": "manual", "why": "Pinterest has not approved our own app yet", "board": "" },
+    "linkedin": { "time": "21:00", "mode": "postiz" }
+  },
+  "rules": {
+    "blocked": ["boost", "booster", "libido", "erection", "erectile", "impotence", "manhood", "vigour", "cure", "cures", "cured", "heal", "heals", "miracle", "guaranteed", "guarantee", "100%", "clinically proven", "no side effects", "doctor recommended", "for everyone", "safe for all", "everyone can take", "medicine for", "treats", "treatment for", "ഉത്തേജന", "ലൈംഗിക", "ഉദ്ധാരണ", "രോഗം മാറ്റ", "പാർശ്വഫലങ്ങളില്ല", "എല്ലാവർക്കും കഴിക്കാം", "🍆", "💪", "🔥"],
+    "education_only": ["infertility", "fertility", "sperm", "semen", "testosterone", "ovulation", "conceive", "stamina", "diabetes", "വന്ധ്യത", "ബീജ", "ടെസ്റ്റോസ്റ്റിറോൺ", "സ്റ്റാമിന", "പ്രമേഹ"],
+    "product_words": ["naikurana", "mucuna", "velvet bean", "jj herbals", "99465", "₹", "naikurana.com/shop", "നായ്ക്കുരണ", "പായ്ക്ക്"],
+    "safety_line_any": ["L-DOPA"],
+    "never_link": ["/benefits/"]
+  }
+}
