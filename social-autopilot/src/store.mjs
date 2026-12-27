@@ -17,7 +17,7 @@ export function openStore(file = ':memory:') {
     add(client, item, holds) {
       const { key, date = null } = item;
       const old = this.get(client, key);
-      if (old && !['queued', 'asked'].includes(old.status)) throw new Error(`${key} is already ${old.status}`);
+      if (old && !['queued', 'asked', 'parked'].includes(old.status)) throw new Error(`${key} is already ${old.status}`);
       const pos = item.pos ?? db.prepare('select coalesce(max(pos),0)+1 p from items where client=?').get(client).p;
       db.prepare(`insert into items (client,key,data,date,pinned,pos,holds) values (?,?,?,?,?,?,?)
         on conflict(client,key) do update set data=excluded.data, date=excluded.date, pinned=excluded.pinned, pos=excluded.pos, holds=excluded.holds, status='queued', asked_msg=null, reminded=0`)
@@ -26,7 +26,7 @@ export function openStore(file = ':memory:') {
     },
     get: (client, key) => row(db.prepare('select * from items where client=? and key=?').get(client, key)),
     list: (client, ...status) => db.prepare(`select * from items where client=? ${status.length ? `and status in (${status.map(() => '?').join(',')})` : ''} order by coalesce(date,'9999'), pos`).all(client, ...status).map(row),
-    onDate: (client, date) => row(db.prepare("select * from items where client=? and date=? and status not in ('rejected') and coalesce(json_extract(data,'$.extra'),0)=0 order by pinned desc, pos limit 1").get(client, date)),
+    onDate: (client, date) => row(db.prepare("select * from items where client=? and date=? and status not in ('rejected','parked') and coalesce(json_extract(data,'$.extra'),0)=0 order by pinned desc, pos limit 1").get(client, date)),
     set(client, key, patch) {
       const cols = Object.keys(patch);
       db.prepare(`update items set ${cols.map((c) => c + '=?').join(',')} where client=? and key=?`).run(...cols.map((c) => (patch[c] !== null && typeof patch[c] === 'object' ? JSON.stringify(patch[c]) : patch[c])), client, key);

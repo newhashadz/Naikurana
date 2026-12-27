@@ -8,6 +8,8 @@
   "low_stock_below": 5,
   "repost_every": 10,
   "repost_after_days": 45,
+  "voiced_only": true,
+  "week": { "sun": ["poster"], "mon": ["doctor"], "tue": ["animated"], "wed": ["farm"], "thu": ["doctor"], "fri": ["animated"], "sat": ["long"] },
   "website_api": "https://naikurana.com/api/videos/add",
   "platforms": {
     "youtube": { "time": "18:00", "mode": "manual", "why": "YouTube has not approved our own app yet" },
