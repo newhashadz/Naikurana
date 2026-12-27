@@ -28,9 +28,12 @@ export function createHttp({ engine, store, clients, mediaDir, token }) {
         try { await pipeline(req, cap, createWriteStream(tmp)); } catch { await rm(tmp, { force: true }); return send(res, 413, { error: 'Files can be up to 48 MB' }); }
         await rename(tmp, join(mediaDir, file[1])); return send(res, 200, { ok: true, name: file[1], bytes: n });
       }
+      if (req.method === 'GET' && file) { const s = await stat(join(mediaDir, file[1])).catch(() => null); return s ? send(res, 200, { name: file[1], bytes: s.size }) : send(res, 404, { error: 'Not found' }); }
+      const one = path.match(/^\/items\/([a-z0-9-]+)\/([\w.-]{2,80})$/);
+      if (one && req.method === 'DELETE') { const r = clients[one[1]] ? engine.park(one[1], one[2]) : { ok: false, error: 'Unknown client' }; return send(res, r.ok ? 200 : 409, r); }
       const it = path.match(/^\/items\/([a-z0-9-]+)$/);
       if (it && !clients[it[1]]) return send(res, 404, { error: 'Unknown client' });
-      if (it && req.method === 'GET') return send(res, 200, store.list(it[1]).map((r) => ({ key: r.key, title: r.data.title, status: r.status, date: r.date, holds: r.holds, posts: r.posts, repost_of: r.data.repost_of })));
+      if (it && req.method === 'GET') return send(res, 200, store.list(it[1]).map((r) => ({ key: r.key, title: r.data.title, status: r.status, date: r.date, holds: r.holds, posts: r.posts, repost_of: r.data.repost_of, type: r.data.type, edited: !!r.data.edited, sig: h(JSON.stringify(r.data)).toString('hex') })));
       if (it && req.method === 'POST') {
         let s = ''; for await (const b of req) { s += b; if (s.length > 100_000) return send(res, 413, { error: 'Too large' }); }
         let item; try { item = JSON.parse(s); } catch { return send(res, 400, { error: 'Send JSON' }); }

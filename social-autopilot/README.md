@@ -29,11 +29,23 @@ The queue and topic plan are not in this public repository; copy them in from th
 - It confirms each post really went live, sends the links, and warns when fewer than 5 posts are left.
 - Monday 09:10: a short report of the week.
 
+## One posting folder
+Only files in the client's posting folder can go out. It has one subfolder per kind of post:
+
+```
+ready-to-post/  poster/  doctor/  animated/  farm/  long/
+```
+
+- `src/import.mjs` makes the robot match the folder: new files are sent, changed files replaced, and posts whose file was taken out leave the line. Run it after every change. It lists files that have no caption in `queue.json` yet.
+- The subfolder name is the post's kind. `week` in the client file says which kind goes out on which day. If none of that kind is ready, the next video in line is used.
+- `"voiced_only": true` refuses any video that is not marked `"voice": true` in `queue.json`. Mark it only after listening or measuring.
+- Files can be up to 48 MB, Telegram's limit for bots.
+
 ## Install on the server (once)
 Have about 3 GB of free memory: everything except Postiz measured 0.9 GB, and Postiz itself asks for 2 GB. Check first, because other projects run on the same server.
 
 1. **DNS:** point `social.<domain>` at the server.
-2. **Docker Manager:** new project `social`, paste `deploy/social/compose.yml`, fill in the names from `deploy/social/.env.example`. Use long random values for the passwords and `STUDIO_TOKEN`, and at least 8 characters for `PAIR_CODE`.
+2. **Docker Manager:** new project `social`, paste the text of `deploy/social/compose.yml` (not a GitHub link: Hostinger would then pick the website's own compose file), fill in the names from `deploy/social/.env.example`. Use long random values for the passwords and `STUDIO_TOKEN`, and at least 8 characters for `PAIR_CODE`.
 3. **Postiz:** open `https://social.<domain>`, make the first account, then set `SIGNUP_CLOSED=true` and redeploy.
 4. **Telegram:** in Telegram open @BotFather, send `/newbot`, and put the token in `TELEGRAM_BOT_TOKEN`.
 5. **Postiz key:** Postiz > Settings > Developers > Public API. Put it in `POSTIZ_API_KEY` and redeploy.
@@ -41,7 +53,7 @@ Have about 3 GB of free memory: everything except Postiz measured 0.9 GB, and Po
    - **Use a group instead of a private chat:** add the bot to the Telegram group (or to one topic in it) and send `/usehere naikurana` there. Posts, approvals and updates then come to the group.
    - Everyone in the group sees them, but only approvers can use the buttons. To add an approver, reply to one of their messages with `/approver`. `/leavegroup` goes back to private chats.
    - To change a caption in a group, tap Edit caption and reply to the bot's message.
-7. **Send the content:** `AUTOPILOT_URL=https://social.<domain>/autopilot STUDIO_TOKEN=... node src/import.mjs naikurana <media folder>`
+7. **Send the content:** `AUTOPILOT_URL=https://social.<domain>/autopilot STUDIO_TOKEN=... node src/import.mjs naikurana <posting folder>` (see below)
 8. **Website gallery (optional):** make a random token, put it in `SITE_TOKEN_NAIKURANA`, and its SHA-256 in Admin > Settings > Videos > `push_token_hash`.
 
 ## Connect the networks

@@ -3,7 +3,8 @@
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { checkItem, holdsFor } from './rules.mjs';
-import { localDate, localTime, localWeekday, slotMs, addDays, niceDate } from './time.mjs';
+import { DAYS } from './config.mjs';
+import { dayOf, localDate, localTime, localWeekday, slotMs, addDays, niceDate } from './time.mjs';
 
 const NAMES = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', x: 'X', pinterest: 'Pinterest' };
 const LIMIT = { x: 280, pinterest: 800, instagram: 2200, youtube: 5000, linkedin: 3000, facebook: 5000 };
@@ -38,11 +39,23 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
     if (item.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time)) throw new Error('time must be HH:MM');
     if ((item.extra || item.only_on_date) && !item.date) throw new Error('extra and only_on_date posts need a date');
     if (item.date && !/^\d{4}-\d\d-\d\d$/.test(item.date)) throw new Error('date must be YYYY-MM-DD');
+    if (item.type && !/^[a-z0-9-]{2,20}$/.test(item.type)) throw new Error('type must be a short lowercase word');
     const problems = checkItem(item, c.rules);
+    if (c.voiced_only && item.kind === 'video' && item.voice !== true) problems.push('Only videos with a voice are posted for this brand');
     if (problems.length) return { ok: false, problems };
-    const holds = holdsFor(item);
+    // Sending a post again must not bring back a hold that an approver has already settled.
+    const old = store.get(clientId, item.key), settled = old && !old.holds.length && JSON.stringify(old.data.holds || []) === JSON.stringify(item.holds || []);
+    const holds = settled ? [] : holdsFor(item);
     store.add(clientId, item, holds); store.log(clientId, item.key, 'studio', 'added');
     return { ok: true, key: item.key, holds };
+  }
+
+  /** Takes a post out of the line (its file left the posting folder). It can be sent again later. */
+  function park(clientId, key) {
+    const r = store.get(clientId, key); if (!r) return { ok: false, error: 'No such post' };
+    if (r.status !== 'parked' && !['queued', 'asked'].includes(r.status)) return { ok: false, error: `Already ${r.status}` };
+    store.set(clientId, key, { status: 'parked', asked_msg: null, reminded: 0 }); store.log(clientId, key, 'studio', 'taken out of the line');
+    return { ok: true, key };
   }
 
   // ── choosing what goes out on a day ──
@@ -52,14 +65,16 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
     if (there?.holds.length && there.status === 'queued' && !there.data.only_on_date) store.set(c.id, there.key, { date: null, pinned: 0 }); // still held: use something else today
     const n = store.kv(`picked:${c.id}`) || 0;
     if (c.repost_every && (n + 1) % c.repost_every === 0) { const r = repost(c, date); if (r) { store.setKv(`picked:${c.id}`, n + 1); return r; } }
-    const next = store.list(c.id, 'queued').find((i) => !i.date && !i.holds.length) || repost(c, date);
+    // The weekly plan decides the kind of post for the day. If none of that kind is ready, the next video in line is used.
+    const ready = store.list(c.id, 'queued').filter((i) => !i.date && !i.holds.length), kinds = c.week?.[DAYS[dayOf(date)]];
+    const next = (kinds && ready.find((i) => kinds.includes(i.data.type))) || ready.find((i) => !kinds || i.data.kind === 'video') || repost(c, date);
     if (!next) return null;
     store.setKv(`picked:${c.id}`, n + 1);
     return store.set(c.id, next.key, { date });
   }
   /** Best earlier post that is old enough and has not been repeated yet, as a fresh native upload. */
   function repost(c, date) {
-    const old = store.list(c.id, 'published').filter((i) => i.data.evergreen && !i.data.repost_of && i.posted_at && Date.parse(i.posted_at) < slotMs(date, '00:00', c.utc_offset_minutes) - c.repost_after_days * 86400_000 && !store.get(c.id, i.key + '.again'));
+    const old = store.list(c.id, 'published').filter((i) => i.data.evergreen && !i.data.repost_of && (!c.voiced_only || i.data.kind !== 'video' || i.data.voice) && i.posted_at && Date.parse(i.posted_at) < slotMs(date, '00:00', c.utc_offset_minutes) - c.repost_after_days * 86400_000 && !store.get(c.id, i.key + '.again'));
     if (!old.length) return null;
     old.sort((a, b) => (b.posts._score || 0) - (a.posts._score || 0));
     store.add(c.id, { ...old[0].data, key: old[0].key + '.again', repost_of: old[0].key, date: undefined }, []);
@@ -255,7 +270,7 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
     if (ed && !text.startsWith('/')) {
       const r = store.get(ed.cid, ed.key); store.setKv(`edit:${from.id}`, null);
       if (!r || r.status !== 'asked' || !mine.includes(ed.cid)) return say('That post is already settled.');
-      const data = { ...r.data, captions: { default: text }, hashtags: /#/.test(text) ? '' : r.data.hashtags };
+      const data = { ...r.data, edited: true, captions: { default: text }, hashtags: /#/.test(text) ? '' : r.data.hashtags };
       const bad = checkItem(data, clients[ed.cid].rules);
       if (bad.length) { store.setKv(`edit:${from.id}`, ed); return say(`Please change it: ${bad.join('; ')}\nSend it again, or /cancel.`); }
       store.log(ed.cid, ed.key, String(from.id), 'caption edited');
@@ -277,5 +292,5 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
     if (text === '/stats' && postiz) { for (const cid of mine) await report(clients[cid]); return; }
     return say('Commands: /queue (what is coming), /holds (waiting on you), /release <name>, /stats (last 7 days), /usehere (in a group: send posts there).');
   }
-  return { intake, tick, onUpdate, pick };
+  return { intake, park, tick, onUpdate, pick };
 }

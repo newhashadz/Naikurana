@@ -4,6 +4,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
+import { execFile } from 'node:child_process';
+import { cpSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { openStore } from '../src/store.mjs';
 import { createEngine, captionFor } from '../src/engine.mjs';
 import { createPostiz } from '../src/postiz.mjs';
@@ -15,7 +17,7 @@ import { checkItem, hasWord } from '../src/rules.mjs';
 const body = async (req) => { const c = []; for await (const b of req) c.push(b); return Buffer.concat(c); };
 const listen = (fn) => new Promise((ok) => { const s = createServer(fn); s.unref().listen(0, () => ok([s, `http://127.0.0.1:${s.address().port}`])); });
 const ist = (s) => Date.parse(s + '+05:30');
-const base = normaliseClient({ ...loadClients().naikurana, start_date: '2026-12-28', platforms: {
+const base = normaliseClient({ ...loadClients().naikurana, start_date: '2026-12-28', voiced_only: false, week: undefined, platforms: {
   youtube: { time: '18:00', mode: 'manual', why: 'not approved' }, instagram: { time: '19:30', mode: 'postiz' }, facebook: { time: '20:00', mode: 'postiz' }, pinterest: { time: '20:30', mode: 'postiz', board: 'b1' }, linkedin: { time: '21:00', mode: 'postiz' } } });
 const vid = (key, more = {}) => ({ key, kind: 'video', lane: 'brand', title: `Title ${key}`, captions: { default: `Caption ${key}` }, hashtags: '#kerala', media: ['a.mp4'], cover: 'a.jpg', evergreen: true, ...more });
 
@@ -141,4 +143,29 @@ test('works in a Telegram group topic: only approvers tap, others are ignored, e
   await tap('ok', 99); assert.notEqual(w.store.get('naikurana', 'g1').status, 'asked');
   await w.engine.onUpdate({ message: { from: { id: 7 }, chat: G, migrate_to_chat_id: -900 } }); assert.equal(w.store.kv('room:naikurana').chat, -900);
   w.close();
+});
+
+test('weekly plan: the kind for the day first, then the next video; only voiced videos are accepted', async () => {
+  const w = await world({ client: { ...one, voiced_only: true, week: { mon: ['doctor'], tue: ['animated'], wed: ['long'], sun: ['poster'] } } });
+  assert.match(w.engine.intake('naikurana', vid('music')).problems[0], /voice/);
+  for (const [k, type] of [['a1', 'animated'], ['f1', 'farm'], ['d1', 'doctor']]) w.engine.intake('naikurana', vid(k, { type, voice: true }));
+  w.engine.intake('naikurana', vid('p1', { type: 'poster', kind: 'image', media: ['a.jpg'] }));
+  const c = { ...one, week: { mon: ['doctor'], tue: ['animated'], wed: ['long'], sun: ['poster'] } }, on = (d) => w.engine.pick(c, d)?.key;
+  assert.equal(on('2026-12-28'), 'd1'); assert.equal(on('2026-12-29'), 'a1'); assert.equal(on('2026-12-30'), 'f1', 'no long video: next video in line');
+  assert.equal(on('2027-01-06'), undefined, 'a poster is not used on a video day'); assert.equal(on('2027-01-03'), 'p1'); w.close();
+});
+test('posting folder: only what is in it stays in line, a settled hold stays settled', async () => {
+  const w = await world({ pair: false }), s = createHttp({ engine: w.engine, store: w.store, clients: { naikurana: base }, mediaDir: w.dir, token: 'TK' }); s.unref(); await new Promise((r) => s.listen(0, r));
+  const root = mkdtempSync(join(tmpdir(), 'ap-root-')); cpSync(new URL('../src', import.meta.url), join(root, 'src'), { recursive: true }); mkdirSync(join(root, 'content/naikurana'), { recursive: true });
+  const box = join(root, 'ready'), out = join(root, 'out.mp4'); for (const d of ['doctor', 'farm']) mkdirSync(join(box, d), { recursive: true });
+  writeFileSync(join(box, 'doctor/ddd.mp4'), 'dddd'); writeFileSync(join(box, 'farm/fff.mp4'), 'ffff'); writeFileSync(join(box, 'farm/new.mp4'), 'n');
+  writeFileSync(join(root, 'content/naikurana/queue.json'), JSON.stringify([vid('dd', { media: ['ddd.mp4'], cover: undefined, holds: ['Consent'] }), vid('ff', { media: ['fff.mp4'], cover: undefined }), vid('gone', { media: ['gone.mp4'], cover: undefined })]));
+  w.engine.intake('naikurana', vid('old'));
+  const run = () => new Promise((ok) => execFile(process.execPath, [join(root, 'src/import.mjs'), 'naikurana', box], { env: { ...process.env, AUTOPILOT_URL: `http://127.0.0.1:${s.address().port}/autopilot`, STUDIO_TOKEN: 'TK' } }, (_e, o, err) => ok(o + err)));
+  const st = (k) => w.store.get('naikurana', k)?.status;
+  let o = await run(); assert.match(o, /2 sent, 0 unchanged, 1 taken out, 0 failed/, o); assert.match(o, /new\.mp4 has no caption/); assert.equal(st('old'), 'parked'); assert.equal(st('gone'), undefined); assert.equal(w.store.get('naikurana', 'dd').data.type, 'doctor');
+  w.store.set('naikurana', 'dd', { holds: [] }); o = await run(); assert.match(o, /0 sent, 2 unchanged, 0 taken out/, o);
+  renameSync(join(box, 'farm/fff.mp4'), out); o = await run(); assert.match(o, /1 taken out/, o); assert.equal(st('ff'), 'parked');
+  renameSync(out, join(box, 'doctor/fff.mp4')); renameSync(join(box, 'doctor/ddd.mp4'), join(box, 'farm/ddd.mp4')); o = await run(); assert.match(o, /2 sent/, o); assert.equal(st('ff'), 'queued'); assert.equal(w.store.get('naikurana', 'dd').data.type, 'farm'); assert.deepEqual(w.store.get('naikurana', 'dd').holds, []);
+  rmSync(root, { recursive: true }); s.close(); w.close();
 });
