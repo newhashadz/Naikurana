@@ -102,6 +102,14 @@ services:
       - traefik.http.middlewares.autopilot-rate.ratelimit.average=10
       - traefik.http.middlewares.autopilot-rate.ratelimit.burst=60
       - traefik.http.services.autopilot.loadbalancer.server.port=4400
+      # Sign-up is closed, so the sign-up page sends people to the login page.
+      - traefik.http.routers.social-auth.rule=Host(`${SOCIAL_DOMAIN}`) && Path(`/auth`)
+      - traefik.http.routers.social-auth.entrypoints=websecure
+      - traefik.http.routers.social-auth.tls.certresolver=letsencrypt
+      - traefik.http.routers.social-auth.service=social
+      - traefik.http.routers.social-auth.middlewares=social-login
+      - traefik.http.middlewares.social-login.redirectregex.regex=^(https://[^/]+)/auth/?$$
+      - traefik.http.middlewares.social-login.redirectregex.replacement=$${1}/auth/login
 
   postiz-db:
     image: postgres:17-alpine
