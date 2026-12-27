@@ -38,6 +38,9 @@ Have about 3 GB of free memory: everything except Postiz measured 0.9 GB, and Po
 4. **Telegram:** in Telegram open @BotFather, send `/newbot`, and put the token in `TELEGRAM_BOT_TOKEN`.
 5. **Postiz key:** Postiz > Settings > Developers > Public API. Put it in `POSTIZ_API_KEY` and redeploy.
 6. **Pair:** send the bot `/pair naikurana <PAIR_CODE>`.
+   - **Use a group instead of a private chat:** add the bot to the Telegram group (or to one topic in it) and send `/usehere naikurana` there. Posts, approvals and updates then come to the group.
+   - Everyone in the group sees them, but only approvers can use the buttons. To add an approver, reply to one of their messages with `/approver`. `/leavegroup` goes back to private chats.
+   - To change a caption in a group, tap Edit caption and reply to the bot's message.
 7. **Send the content:** `AUTOPILOT_URL=https://social.<domain>/autopilot STUDIO_TOKEN=... node src/import.mjs naikurana <media folder>`
 8. **Website gallery (optional):** make a random token, put it in `SITE_TOKEN_NAIKURANA`, and its SHA-256 in Admin > Settings > Videos > `push_token_hash`.
 
@@ -55,7 +58,7 @@ When YouTube or Pinterest approves the app, change `"mode": "manual"` to `"posti
 ## Add another agency client
 1. In Postiz, connect the client's accounts and put them in a **group** with the client's name.
 2. Copy `clients/example.json` to `clients/<client>.json`; set `postiz_group`, hours and wording rules.
-3. Add `content/<client>/queue.json`, restart, and pair the approver with `/pair <client> <code>`.
+3. Add `content/<client>/queue.json`, restart, and pair the approver with `/pair <client> <code>`. One agency group with a topic per client works well: send `/usehere <client>` in each topic.
 
 Each client has its own approvers, hours, rules and queue. Ten clients with six accounts each is 60 accounts; a self-hosted Postiz has no account limit.
 

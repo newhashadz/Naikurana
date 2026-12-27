@@ -124,3 +124,21 @@ test('upload API: token, file names, unknown media, compliance answer', async ()
   const post = (i) => fetch(u + '/items/naikurana', { method: 'POST', headers: a, body: JSON.stringify(i) });
   assert.equal((await post(vid('n1', { media: ['missing.mp4'] }))).status, 400); assert.equal((await post(vid('n1', { media: ['new.mp4'] }))).status, 200); assert.equal((await post(vid('n2', { title: 'miracle' }))).status, 422); s.close(); w.close();
 });
+
+test('works in a Telegram group topic: only approvers tap, others are ignored, editing works by reply', async () => {
+  const w = await world(); const G = { id: -500, type: 'supergroup' };
+  const msg = (text, id, extra = {}) => w.engine.onUpdate({ message: { from: { id, first_name: 'P' + id }, chat: G, message_thread_id: 9, text, ...extra } });
+  const tap = (act, id) => { const m = w.tg.findLast((x) => x.j?.reply_markup?.inline_keyboard?.length); const d = m.j.reply_markup.inline_keyboard.flat().find((b) => b.callback_data.startsWith(act + ':')).callback_data; return w.engine.onUpdate({ callback_query: { id: 'q', from: { id, first_name: 'P' }, data: d, message: { chat: G, message_thread_id: 9, message_id: 1 } } }); };
+  const n0 = w.tg.length; await msg('/usehere naikurana', 99); await msg('hello', 99); assert.equal(w.tg.length, n0, 'silent for strangers');
+  await msg('/pair naikurana secret', 99); assert.match(w.texts().at(-1), /private chat/); assert.equal(w.store.people('naikurana').length, 1);
+  await msg('/usehere@naiku_bot naikurana', 7); assert.deepEqual(w.store.kv('room:naikurana'), { chat: -500, thread: 9 });
+  w.engine.intake('naikurana', vid('g1')); await w.engine.tick();
+  const asked = w.tg.findLast((x) => x.j?.reply_markup?.inline_keyboard?.length).j; assert.equal(asked.chat_id, -500); assert.equal(asked.message_thread_id, 9);
+  await tap('ok', 99); assert.equal(w.store.get('naikurana', 'g1').status, 'asked', 'a stranger cannot approve');
+  await msg('/approver', 7, { reply_to_message: { from: { id: 99, first_name: 'New' } } });
+  await tap('ed', 99); assert.ok(w.tg.at(-1).j.reply_markup.force_reply);
+  await msg('A fresh caption. Contains natural L-DOPA.', 99); assert.match(w.store.get('naikurana', 'g1').data.captions.default, /fresh/);
+  await tap('ok', 99); assert.notEqual(w.store.get('naikurana', 'g1').status, 'asked');
+  await w.engine.onUpdate({ message: { from: { id: 7 }, chat: G, migrate_to_chat_id: -900 } }); assert.equal(w.store.kv('room:naikurana').chat, -900);
+  w.close();
+});

@@ -20,7 +20,9 @@ export function captionFor(item, platform) {
 
 export function createEngine({ store, telegram, postiz, clients, mediaDir, now = Date.now, website = async () => {}, pairCode = '' }) {
   const media = (item) => (item.media || []).map((m) => join(mediaDir, m));
-  const tell = async (client, text, rows) => { let last; for (const p of store.people(client)) last = await telegram.send(p.chat_id, text, rows); return last; };
+  // Where a brand's messages go: its Telegram group (or one topic in it) if set, otherwise each approver's own chat.
+  const places = (client) => { const g = store.kv(`room:${client}`); return g ? [g] : store.people(client).map((p) => p.chat_id); };
+  const tell = async (client, text, rows) => { let last; for (const p of places(client)) last = await telegram.send(p, text, rows); return last; };
   const fits = (item, p) => !(p === 'youtube' && item.kind !== 'video');
   const timeOf = (c, item, p) => item.time || c.platforms[p].time;
   const wanted = (c, item) => Object.keys(c.platforms).filter((p) => c.platforms[p].mode !== 'off' && fits(item, p) && (!item.platforms || item.platforms.includes(p)));
@@ -70,9 +72,9 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
     const times = wanted(c, it).map((p) => `${NAMES[p]} ${timeOf(c, it, p)}`).join(' · ');
     const text = `${c.name} · ${niceDate(row.date)}${it.repost_of ? ' · repeat of an earlier post' : ''}\n${it.title}\n\n${captionFor(it, 'instagram')}\n\nGoes to: ${times}`;
     let msg;
-    for (const p of store.people(c.id)) {
-      for (const m of media(it)) await telegram.sendMedia(p.chat_id, m);
-      msg = await telegram.send(p.chat_id, text, chatRows);
+    for (const p of places(c.id)) {
+      for (const m of media(it)) await telegram.sendMedia(p, m);
+      msg = await telegram.send(p, text, chatRows);
     }
     if (msg) { store.set(c.id, row.key, { status: 'asked', asked_msg: msg.message_id }); store.log(c.id, row.key, 'autopilot', 'asked for approval'); }
   }
@@ -199,13 +201,18 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
   const byShort = (cid, s) => store.list(cid).find((r) => short(r.key) === s);
   async function onUpdate(u) {
     const q = u.callback_query, m = u.message, from = (q || m)?.from; if (!from) return;
-    const mine = store.clientsOf(from.id);
+    const chat = (q ? q.message?.chat : m.chat) || {}, group = !!chat.type && chat.type !== 'private', topic = (q ? q.message : m)?.message_thread_id;
+    // A group that grows gets a new number from Telegram.
+    if (m?.migrate_to_chat_id) { for (const cid of Object.keys(clients)) { const g = store.kv(`room:${cid}`); if (g?.chat === chat.id) store.setKv(`room:${cid}`, { ...g, chat: m.migrate_to_chat_id }); } return; }
+    const here = group ? { chat: chat.id, ...(topic ? { thread: topic } : {}) } : chat.id, say = (t) => telegram.send(here, t);
+    const all = store.clientsOf(from.id), isRoom = (cid) => { const g = store.kv(`room:${cid}`); return g?.chat === chat.id && (g.thread || 0) === (topic || 0); };
+    const mine = q || !group ? all : all.filter(isRoom); // in a group, only talk about the brand that lives there
     if (q) {
       const [act, cid, s] = String(q.data).split(':');
       if (!mine.includes(cid) || !clients[cid]) return telegram.answer(q.id, 'You are not an approver for this brand.');
       const r = byShort(cid, s), c = clients[cid];
       if (!r || r.status !== 'asked') return telegram.answer(q.id, 'This one is already settled.');
-      if (act === 'ed') { store.setKv(`edit:${from.id}`, { cid, key: r.key }); await telegram.answer(q.id); return telegram.send(q.message.chat.id, 'Send the new caption as one message. It replaces the caption on every platform. Send /cancel to keep the old one.'); }
+      if (act === 'ed') { store.setKv(`edit:${from.id}`, { cid, key: r.key }); await telegram.answer(q.id); return telegram.askReply(here, 'Reply to this message with the new caption. It replaces the caption on every platform. Send /cancel to keep the old one.', group ? q.message.message_id : null); }
       const who = from.username || from.first_name || String(from.id);
       const settle = async (t) => { await telegram.answer(q.id, t); await telegram.clearButtons(q.message.chat.id, q.message.message_id); };
       // The new status is saved before anything is awaited, so a second tap finds the post already settled.
@@ -215,42 +222,60 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
       if (act === 'lt') { store.set(cid, r.key, { status: 'queued', date: null, pinned: 0, asked_msg: null, pos: store.list(cid).reduce((a, x) => Math.max(a, x.pos), 0) + 1 }); await settle('Moved'); return tell(cid, `Moved to the end of the list: ${r.data.title}. I will offer another one.`); }
       return;
     }
-    const text = (m.text || '').trim(); if (!text) return;
+    const text = (m.text || '').trim().replace(/^(\/\w+)@\w+/, '$1'); if (!text) return;
     const pair = text.match(/^\/pair\s+([a-z0-9-]+)\s+(\S+)/);
     if (pair) {
+      if (group) return say('Please send the code to me in a private chat, not in a group.');
       const tries = store.kv(`tries:${from.id}`) || 0;
       if (tries >= 5) return;
-      if (!pairCode || pair[2] !== pairCode || !clients[pair[1]] || m.chat.type !== 'private') { store.setKv(`tries:${from.id}`, tries + 1); return telegram.send(m.chat.id, 'That code or brand is not right.'); }
+      if (!pairCode || pair[2] !== pairCode || !clients[pair[1]]) { store.setKv(`tries:${from.id}`, tries + 1); return say('That code or brand is not right.'); }
       store.addPerson(pair[1], from.id, m.chat.id, from.first_name || ''); store.log(pair[1], null, String(from.id), 'paired');
-      return telegram.send(m.chat.id, `Paired with ${clients[pair[1]].name}. You will get each post here for approval.`);
+      return say(`Paired with ${clients[pair[1]].name}. You will get each post here for approval.`);
     }
-    if (!mine.length) return telegram.send(m.chat.id, 'This is a private approval bot. Send /pair <brand> <code> to connect.');
+    // Group set-up: an approver names the brand once, in the group or in one topic of it.
+    const use = text.match(/^\/usehere(?:\s+([a-z0-9-]+))?$/);
+    if (use) {
+      if (!group) return say('Add me to your Telegram group and send /usehere there.');
+      const cid = use[1] || (all.length === 1 ? all[0] : ''); if (!all.length) return;
+      if (!all.includes(cid)) return say(`Which brand? Send /usehere with one of: ${all.join(', ')}`);
+      store.setKv(`room:${cid}`, here); store.log(cid, null, String(from.id), 'group set');
+      return say(`${clients[cid].name} posts and updates will come here from now on. Only approvers can use the buttons. To add an approver, reply to one of their messages with /approver.`);
+    }
+    if (text === '/approver' && group) {
+      const who = m.reply_to_message?.from; if (!mine.length) return;
+      if (!who || who.is_bot || who.id === from.id) return say('Reply to a message from the person you want to add, and send /approver.');
+      for (const cid of mine) { store.addPerson(cid, who.id, who.id, who.first_name || ''); store.log(cid, null, String(from.id), `added approver ${who.id}`); }
+      return say(`${who.first_name || 'They'} can now approve posts here.`);
+    }
+    if (text === '/leavegroup') { const l = group ? mine : all; for (const cid of l) store.setKv(`room:${cid}`, null); return l.length ? say('Done. Posts will go to each approver\'s own chat again.') : undefined; }
+    if (group && !mine.length) return; // stay quiet in other people's conversations
+    if (!mine.length) return say('This is a private approval bot. Send /pair <brand> <code> to connect.');
     const ed = store.kv(`edit:${from.id}`);
-    if (ed && text === '/cancel') { store.setKv(`edit:${from.id}`, null); return telegram.send(m.chat.id, 'Caption kept as it was.'); }
+    if (ed && text === '/cancel') { store.setKv(`edit:${from.id}`, null); return say('Caption kept as it was.'); }
     if (ed && !text.startsWith('/')) {
       const r = store.get(ed.cid, ed.key); store.setKv(`edit:${from.id}`, null);
-      if (!r || r.status !== 'asked' || !mine.includes(ed.cid)) return telegram.send(m.chat.id, 'That post is already settled.');
+      if (!r || r.status !== 'asked' || !mine.includes(ed.cid)) return say('That post is already settled.');
       const data = { ...r.data, captions: { default: text }, hashtags: /#/.test(text) ? '' : r.data.hashtags };
       const bad = checkItem(data, clients[ed.cid].rules);
-      if (bad.length) { store.setKv(`edit:${from.id}`, ed); return telegram.send(m.chat.id, `Please change it: ${bad.join('; ')}\nSend it again, or /cancel.`); }
+      if (bad.length) { store.setKv(`edit:${from.id}`, ed); return say(`Please change it: ${bad.join('; ')}\nSend it again, or /cancel.`); }
       store.log(ed.cid, ed.key, String(from.id), 'caption edited');
       return ask(clients[ed.cid], store.set(ed.cid, ed.key, { data }));
     }
     if (text === '/holds') {
       const l = mine.flatMap((cid) => store.list(cid, 'queued').filter((r) => r.holds.length).map((r) => `• ${r.key}\n   ${r.holds.join('; ')}`));
-      return telegram.send(m.chat.id, l.length ? `Waiting for you:\n${l.join('\n')}\n\nWhen it is settled, send: /release <name>` : 'Nothing is waiting on you.');
+      return say(l.length ? `Waiting for you:\n${l.join('\n')}\n\nWhen it is settled, send: /release <name>` : 'Nothing is waiting on you.');
     }
     const rel = text.match(/^\/release\s+(\S+)/);
     if (rel) {
-      for (const cid of mine) { const r = store.get(cid, rel[1]); if (r?.holds.length) { store.set(cid, r.key, { holds: [] }); store.log(cid, r.key, String(from.id), 'released: ' + r.holds.join('; ')); return telegram.send(m.chat.id, `Released: ${r.data.title}. You confirmed: ${r.holds.join('; ')}. It will be offered for approval on its turn.`); } }
-      return telegram.send(m.chat.id, 'No waiting post has that name.');
+      for (const cid of mine) { const r = store.get(cid, rel[1]); if (r?.holds.length) { store.set(cid, r.key, { holds: [] }); store.log(cid, r.key, String(from.id), 'released: ' + r.holds.join('; ')); return say(`Released: ${r.data.title}. You confirmed: ${r.holds.join('; ')}. It will be offered for approval on its turn.`); } }
+      return say('No waiting post has that name.');
     }
     if (text === '/queue') {
       const l = mine.flatMap((cid) => store.list(cid, 'queued', 'asked', 'approved', 'scheduled').filter((r) => !r.holds.length).slice(0, 15).map((r) => `• ${r.date ? niceDate(r.date) : 'next in line'}: ${r.data.title} (${r.status})`));
-      return telegram.send(m.chat.id, l.length ? l.join('\n') : 'The list is empty.');
+      return say(l.length ? l.join('\n') : 'The list is empty.');
     }
     if (text === '/stats' && postiz) { for (const cid of mine) await report(clients[cid]); return; }
-    return telegram.send(m.chat.id, 'Commands: /queue (what is coming), /holds (waiting on you), /release <name>, /stats (last 7 days).');
+    return say('Commands: /queue (what is coming), /holds (waiting on you), /release <name>, /stats (last 7 days), /usehere (in a group: send posts there).');
   }
   return { intake, tick, onUpdate, pick };
 }
