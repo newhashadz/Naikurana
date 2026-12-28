@@ -9,7 +9,7 @@ export const INFO_PAGES = [
   // ─────────────────────────── How to use ───────────────────────────
   {
     slug: 'how-to-use', template: 'info', status: 'published', system: true, page_code: 'HOW', title: 'How to take Naikurana',
-    seo: { title: 'How to Take Naikurana: Dosage, Timing, Who Should Not', keyword: 'how to take naikurana', description: 'Take Naikurana twice a day: in the morning on an empty stomach and at night after dinner. How to prepare it, family servings, diet and who should not take it.' },
+    seo: { title: 'How to Use Naikurana Powder: Dosage, Milk and Timing', keyword: 'how to take naikurana', description: 'How to use Naikurana powder: twice a day in milk or warm water, morning on an empty stomach and at night. Servings, diet tips and who should avoid it.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Dosage guide', h1: 'How to Take Naikurana: Twice a Day, the Right Way', intro: 'Two warm cups a day, the same simple routine for the whole family.', image: 'cta', primary: shop },
       { type: 'cards', heading: 'Morning and night', items: [
@@ -43,7 +43,7 @@ export const INFO_PAGES = [
   // ─────────────────────────── Product page (top section is built from the Products module) ───────────────────────────
   {
     slug: 'shop/naikurana', template: 'product', status: 'published', system: true, page_code: 'PDP', title: 'Shop: Naikurana',
-    seo: { title: 'Buy Naikurana Powder Online | From Our Farm, from ₹1,300', keyword: 'buy naikurana', description: 'Buy Naikurana from our own farm in Kannur, Kerala. 1-month and 3-month packs. Pay by UPI. Delivery across India.' },
+    seo: { title: 'Buy Naikurana Powder Online | From Our Farm, from ₹1,300', keyword: 'buy naikurana', description: 'Buy Naikurana powder from our own farm in Kannur, lab-tested in every batch. 1 month ₹1,300, 3 months ₹3,600. Free delivery in Kerala, ₹100 elsewhere in India.' },
     blocks: [
       { type: 'proof_rail' },
       { type: 'family', heading: "Who it's for" },
@@ -287,7 +287,7 @@ export const INFO_PAGES = [
   },
   {
     slug: 'international', template: 'info', status: 'published', page_code: 'INTL', title: 'Order from abroad',
-    seo: { title: 'Order Naikurana From Abroad: Gulf, UK, US', keyword: 'buy naikurana in uae', description: 'Living in the Gulf or abroad? Order Naikurana for your family in India, or ask us about delivery outside India by WhatsApp.' },
+    seo: { title: 'Order Naikurana From Abroad: Gulf, UK, US', keyword: 'buy naikurana in uae', description: 'We courier Naikurana worldwide. Order for your family in India, or message us on WhatsApp for the delivery charge to the Gulf, UK, US or your country.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'From abroad', h1: 'Order Naikurana From Abroad', intro: 'Send a pack to your family in India from anywhere, or ask us about delivery to you.', primary: shop, secondary: wa('INTL', 'WhatsApp us') },
       { type: 'cards', heading: 'Two ways to order', items: [
@@ -300,7 +300,7 @@ export const INFO_PAGES = [
   // ─────────────────────────── Cultivation (always last, R12) ───────────────────────────
   {
     slug: 'how-to-grow-naikurana', template: 'info', status: 'published', page_code: 'GROW', title: 'How to grow Naikurana',
-    seo: { title: 'How to Grow Naikurana (Mucuna Pruriens) in Kerala', keyword: 'naikurana cultivation', description: 'A short guide to growing Naikurana (Mucuna pruriens, velvet bean): climate, sowing, support, care and harvest, from our farm in Kannur.' },
+    seo: { title: 'Naikurana Plant: How to Grow Mucuna Pruriens in Kerala', keyword: 'naikurana cultivation', description: 'The Naikurana plant (Mucuna pruriens, velvet bean) from seed to pod: climate, sowing, support, care and harvest, from our own farm in Kannur, Kerala.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Cultivation', h1: 'How to Grow Naikurana: A Short Guide From Our Farm', intro: 'What we have learned growing the vine on our land in Kannur.', image: 'canopy', primary: shop },
       { type: 'steps', heading: 'Step by step', items: [

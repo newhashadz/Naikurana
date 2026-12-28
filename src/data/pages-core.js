@@ -42,8 +42,8 @@ export const CORE_PAGES = [
     slug: '', template: 'home', status: 'published', system: true, page_code: 'HOME',
     title: 'Home: What is Naikurana',
     seo: {
-      title: 'Naikurana (നായ്ക്കുരണ) Herbal Supplement From Kerala', keyword: 'naikurana',
-      description: 'What is Naikurana? The velvet bean seed from our own farm in Kannur, made into an easy herbal health drink for the whole family. Delivery across India.',
+      title: 'Naikurana (നായ്ക്കുരണ) Powder: What It Is, Uses, Price', keyword: 'naikurana',
+      description: 'Naikurana is velvet bean powder from our own farm in Kannur, Kerala. See what it is, how families take it, and packs from ₹1,300. Delivered worldwide.',
     },
     blocks: [
       { type: 'home_hero', eyebrow: 'Herbal food supplement and health drink from Kannur, Kerala', h1: 'What is Naikurana?',
@@ -89,7 +89,7 @@ export const CORE_PAGES = [
   {
     slug: 'benefits', template: 'hub', status: 'published', system: true, page_code: 'BEN', requires_legal_review: true,
     title: 'Benefits for the whole family',
-    seo: { title: 'Naikurana Benefits for the Whole Family', keyword: 'naikurana benefits', description: 'Naikurana benefits for men, women, elderly parents and children: memory, brain power, strength, work efficiency and vitality, from one natural seed.' },
+    seo: { title: 'Naikurana Powder Benefits for Men, Women and Elders', keyword: 'naikurana benefits', description: 'Naikurana powder benefits, explained honestly: strength, stamina, memory and daily energy for men, women and elderly parents, and who should not take it.' },
     blocks: [
       { type: 'page_hero', eyebrow: 'Naikurana benefits', h1: 'Naikurana Benefits for Men, Women, Elders and Children',
         intro: 'Many people think Naikurana is only for men\'s marital problems. It is much more than that. Naikurana is a nourishing herbal food supplement that supports memory, brain power, physical strength, work efficiency and sexual wellness, for everyone in the family.',

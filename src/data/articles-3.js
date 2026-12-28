@@ -2,7 +2,7 @@
 // Rules for this file: general information first, the product last; every study is described with its size and limits;
 // no result promises. Naikurana is a food supplement, so the wording follows src/data/compliance.js.
 
-const DOCTOR = 'This guide is general information, not a diagnosis. If you take prescribed tablets, have a long-term condition, or are pregnant or breastfeeding, speak with your doctor before adding any herbal food supplement.';
+export const DOCTOR = 'This guide is general information, not a diagnosis. If you take prescribed tablets, have a long-term condition, or are pregnant or breastfeeding, speak with your doctor before adding any herbal food supplement.';
 
 export const ARTICLES_3 = [
   {

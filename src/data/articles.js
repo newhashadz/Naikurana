@@ -1,13 +1,17 @@
 // Seed Learn articles (Doc 49 §12 queue). More are drafted from Admin → AI blog, then reviewed by a person.
 import { ARTICLES_2 } from './articles-2.js';
 import { ARTICLES_3 } from './articles-3.js';
+import { ARTICLES_4 } from './articles-4.js';
 import { ARTICLES_ML } from './articles-ml.js';
 export const ARTICLES = [
   {
     slug: 'mucuna-pruriens-velvet-bean', category: 'Science', title: 'Mucuna Pruriens (Velvet Bean): A Complete Guide',
     excerpt: 'What Mucuna pruriens is, where it grows, what is in the seed, and how families in Kerala take it as Naikurana.',
     target_keyword: 'mucuna pruriens', related_page: '/science/l-dopa-and-dopamine', cover: 'pods',
-    body_md: `*Mucuna pruriens* is a climbing bean plant of the tropics. In English it is called the **velvet bean** or cowhage; in Kerala it is **Naikurana** (നായ്ക്കുരണ); in Hindi, **kaunch beej**; and in Ayurveda, **kapikacchu**.
+    seo: { title: 'Mucuna Pruriens (Velvet Bean): Uses, Names and Safety', description: 'What Mucuna pruriens is, its common names, what the seed holds, how it is taken in milk, and who should avoid it. From growers in Kannur, Kerala.' },
+    body_md: `**Quick answer:** *Mucuna pruriens*, the velvet bean, is a tropical climbing bean. Its seed holds about 37 g of protein and 19 g of fibre per 100 g, plus natural L-DOPA. In Kerala it is called Naikurana, and families take the processed powder in warm milk.
+
+*Mucuna pruriens* is a climbing bean plant of the tropics. In English it is called the **velvet bean** or cowhage; in Kerala it is **Naikurana** (നായ്ക്കുരണ); in Hindi, **kaunch beej**; and in Ayurveda, **kapikacchu**. See [its name in 9 languages](/learn/naikurana-in-english-hindi-tamil).
 
 ## Where it grows
 The vine grows across the warm tropical belt: India and Sri Lanka, Southeast Asia, Africa and Central and South America. Plants from tropical hilly land, like the slopes of Kerala's Western Ghats, are known for the richest seed.
@@ -21,41 +25,68 @@ The plant carries curved pods, about 5 to 10 cm long, covered in fine golden-bro
 - **Dietary fibre**: about 19 g per 100 g.
 
 ## How it is traditionally taken
-In Ayurveda, kapikacchu belongs to the *vajikarana* (vitality) and *balya* (strength) traditions. Today families take it as a **herbal food supplement**: a warm cup in the morning on an empty stomach and another at night, in milk or warm water.
+In Ayurveda, kapikacchu belongs to the *vajikarana* (vitality) and *balya* (strength) traditions. Today families take it as a **herbal food supplement**: a warm cup in the morning on an empty stomach and another at night, in milk or warm water. See [how to use the powder](/how-to-use).
 
 ## Who should not take it
-Pregnant women and breastfeeding mothers. If you are under a doctor's care for a long-term condition, check with your doctor first.
+Pregnant women and breastfeeding mothers. If you are under a doctor's care for a long-term condition, check with your doctor first. People on tablets for Parkinson's or mental health should not start it without their doctor. Read [is Mucuna pruriens safe?](/learn/mucuna-pruriens-side-effects)
 
 ## How to choose a good one
 Look for a named farm, de-haired seed, L-DOPA stated per serving, a lab report for your batch, an FSSAI number, full ingredients and a real address. See our [7 checks](/real-naikurana).`,
-    faqs: [{ q: 'Is Mucuna pruriens the same as Naikurana?', a: 'Yes. Naikurana is the Malayalam name for Mucuna pruriens, the velvet bean.' }],
+    faqs: [
+      { q: 'Is Mucuna pruriens the same as Naikurana?', a: 'Yes. Naikurana is the Malayalam name for Mucuna pruriens, the velvet bean.' },
+      { q: 'What is the common name of Mucuna pruriens?', a: 'Velvet bean in English, Naikurana in Malayalam, poonaikkali in Tamil and kaunch in Hindi.' },
+      { q: 'What is Mucuna pruriens used for?', a: 'The processed seed is taken as a herbal food supplement in milk or warm water. In Ayurveda it is placed among the foods for strength and vitality. The vine is also grown to enrich farm soil.' },
+      { q: 'Can I eat the raw seed?', a: 'No. Raw seed holds its full L-DOPA and other compounds that upset digestion. Use only de-haired, processed seed.' },
+    ],
   },
   {
-    slug: 'naikurana-in-english-hindi-tamil', category: 'Family', title: 'Naikurana in English, Hindi, Tamil and Other Languages',
-    excerpt: 'Naikurana has many names: velvet bean, kaunch beej, kapikacchu and more. Here they are in one place.',
-    target_keyword: 'naikurana in english', related_page: '/', cover: 'seeds',
-    body_md: `Naikurana is known by many names across India and the world. If you have heard of one of these, it is the same seed.
+    slug: 'naikurana-in-english-hindi-tamil', category: 'Family', title: 'Naikurana in English, Tamil, Hindi, Malayalam and Other Languages',
+    excerpt: 'Naikurana is velvet bean in English, poonaikkali in Tamil and kaunch beej in Hindi. Every name in one table, with podi and parippu explained.',
+    target_keyword: 'naikurana in english', related_page: '/', cover: 'seeds', tags: ['naikurana in tamil', 'naikurana in malayalam', 'naikurana podi'],
+    seo: { title: 'Naikurana in English, Tamil, Hindi and Malayalam', description: 'Naikurana is velvet bean in English, poonaikkali (பூனைக்காலி) in Tamil and kaunch beej in Hindi. See the names in 9 languages, and what podi and parippu mean.' },
+    body_md: `**Quick answer:** Naikurana (നായ്ക്കുരണ) is called **velvet bean** or cowhage in English, **poonaikkali** (பூனைக்காலி) in Tamil and **kaunch** or **kaunch beej** (कौंच बीज) in Hindi. The botanical name is *Mucuna pruriens*. They are all the same plant.
 
 | Language | Name |
 |---|---|
-| Malayalam | നായ്ക്കുരണ (Naikurana, Naikkurana) |
-| English | Velvet bean, cowhage |
+| Malayalam | Naikurana, Naikkurana (നായ്ക്കുരണ) |
+| English | Velvet bean, cowhage, cowitch |
 | Botanical | *Mucuna pruriens* |
-| Sanskrit (Ayurveda) | Kapikacchu, Atmagupta |
-| Hindi | Kaunch, kaunch beej (कौंच बीज) |
-| Tamil | Poonaikkali |
-| Kannada | Nasugunni |
-| Telugu | Dulagondi |
-| Bengali | Alkushi |
+| Tamil | Poonaikkali, Punaikkali (பூனைக்காலி) |
+| Hindi | Kaunch, kaunch beej, kevanch (कौंच बीज, केवांच) |
+| Sanskrit (Ayurveda) | Kapikacchu, Atmagupta (कपिकच्छु, आत्मगुप्ता) |
+| Kannada | Nasugunni (ನಸುಗುನ್ನಿ) |
+| Telugu | Dulagondi (దూలగొండి) |
+| Marathi | Khazrikuiri, Kavachkuili (खाजरीकुइरी, कवचकुइली) |
+| Bengali | Alkushi (আলকুশি) |
+
+## What is Naikurana in English?
+The common English name is **velvet bean**, after the soft-looking hairs on the pod. Older books call it cowhage or cowitch. On a label you will often see the botanical name, *Mucuna pruriens*. Read the [complete guide to Mucuna pruriens](/learn/mucuna-pruriens-velvet-bean).
+
+## What is Naikurana in Tamil?
+In Tamil the plant is **poonaikkali** (பூனைக்காலி), also written poonaikali or punaikkali. So Naikurana podi is the powder of poonaikkali seed.
+
+## What is Naikurana in Hindi?
+In Hindi it is **kaunch** or **kevanch**, and the seed is **kaunch beej** (कौंच बीज). Ayurvedic shops may also label it kapikachu.
+
+## What do podi and parippu mean?
+- **Naikurana podi:** the powder. *Podi* means powder in Malayalam and Tamil.
+- **Naikurana parippu:** the seed, before it is milled. See [Naikurana parippu: benefits, uses and price](/learn/naikurana-parippu-seed).
 
 ## Why "Naikurana"?
 The hairs on the pod lie flat like a dog's fur. In Malayalam, *nāy* means dog, and so the plant came to be called Naikurana.
 
 ## Other spellings
-You will also see Naikkurana, Naikurna and Naikuruna. They all mean the same plant.
+You will also see Naikkurana, Naikurna, Naikuruna, Naykurana and Nayakorna. They all mean the same plant.
 
-Learn more about [what Naikurana is](/) and [its benefits for the whole family](/benefits).`,
-    faqs: [{ q: 'What is Naikurana called in Hindi?', a: 'Kaunch or kaunch beej (कौंच बीज).' }],
+## Which name should you look for on a pack?
+Check for the botanical name *Mucuna pruriens*, because local names can be spelled in many ways. Then use our [7 checks for real Naikurana](/real-naikurana). You can also read [what Naikurana is](/), [how to use the powder](/how-to-use), or see [our packs and prices](/shop/naikurana).`,
+    faqs: [
+      { q: 'What is Naikurana called in English?', a: 'Velvet bean. It is also called cowhage or cowitch, and the botanical name is Mucuna pruriens.' },
+      { q: 'What is Naikurana podi in Tamil?', a: 'Poonaikkali podi. The plant is called poonaikkali (பூனைக்காலி) in Tamil, and podi means powder.' },
+      { q: 'What is Naikurana called in Hindi?', a: 'Kaunch, and the seed is kaunch beej (कौंच बीज).' },
+      { q: 'What is Naikurana parippu?', a: 'Parippu is the seed inside the pod. After de-hairing and processing it is milled into podi, the powder.' },
+    ],
+    sources: [{ label: 'University of Melbourne: Multilingual Multiscript Plant Name Database, Mucuna', url: 'https://plantnames.unimelb.edu.au/Sorting/Mucuna.html' }],
   },
   {
     slug: 'what-is-l-dopa', category: 'Science', title: 'What Is L-DOPA? Dopamine Explained Simply',
@@ -101,5 +132,6 @@ A morning cup of Naikurana gives natural plant protein and natural L-DOPA, and a
   },
   ...ARTICLES_2,
   ...ARTICLES_3,
+  ...ARTICLES_4,
   ...ARTICLES_ML,
 ];
