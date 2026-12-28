@@ -29,8 +29,10 @@ services:
       FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
       LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
       LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
-      X_API_KEY: ${X_API_KEY:-}
-      X_API_SECRET: ${X_API_SECRET:-}
+      # X apps made since 1 Dec 2026 have no OAuth 1.0a, so sign-in uses OAuth 2.0.
+      X_OAUTH_VERSION: "2"
+      X_CLIENT_ID: ${X_CLIENT_ID:-}
+      X_CLIENT_SECRET: ${X_CLIENT_SECRET:-}
       YOUTUBE_CLIENT_ID: ${YOUTUBE_CLIENT_ID:-}
       YOUTUBE_CLIENT_SECRET: ${YOUTUBE_CLIENT_SECRET:-}
       PINTEREST_CLIENT_ID: ${PINTEREST_CLIENT_ID:-}
@@ -102,6 +104,14 @@ services:
       - traefik.http.middlewares.autopilot-rate.ratelimit.average=10
       - traefik.http.middlewares.autopilot-rate.ratelimit.burst=60
       - traefik.http.services.autopilot.loadbalancer.server.port=4400
+      # Sign-up is closed, so the sign-up page sends people to the login page.
+      - traefik.http.routers.social-auth.rule=Host(`${SOCIAL_DOMAIN}`) && Path(`/auth`)
+      - traefik.http.routers.social-auth.entrypoints=websecure
+      - traefik.http.routers.social-auth.tls.certresolver=letsencrypt
+      - traefik.http.routers.social-auth.service=social
+      - traefik.http.routers.social-auth.middlewares=social-login
+      - traefik.http.middlewares.social-login.redirectregex.regex=^(https://[^/]+)/auth/?$$
+      - traefik.http.middlewares.social-login.redirectregex.replacement=$${1}/auth/login
 
   postiz-db:
     image: postgres:17-alpine
