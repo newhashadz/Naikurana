@@ -72,7 +72,7 @@ When YouTube or Pinterest approves the app, change `"mode": "manual"` to `"posti
 2. Copy `clients/example.json` to `clients/<client>.json`; set `postiz_group`, hours and wording rules.
 3. Add `content/<client>/queue.json`, restart, and pair the approver with `/pair <client> <code>`. One agency group with a topic per client works well: send `/usehere <client>` in each topic.
 
-If a client has no Meta or LinkedIn app of its own, set `"mode": "buffer"` for Instagram, Facebook and LinkedIn in its file, connect those three accounts in the client's Buffer account (the free plan has 3 channels), and put that account's API key in `BUFFER_KEY_<CLIENT ID>` (one line per client in `compose.yml`). Until the key is there, the robot sends the captions to post by hand.
+If a client has no Meta app of its own, set `"mode": "buffer"` for Instagram and Facebook in its file, connect those accounts in the client's Buffer account (the free plan has 3 channels), and put that account's API key in `BUFFER_KEY_<CLIENT ID>` (one line per client in `compose.yml`). LinkedIn works the same way if it has no app either. Until the key is there, the robot sends the captions to post by hand.
 
 Each client has its own approvers, hours, rules and queue. Ten clients with six accounts each is 60 accounts; a self-hosted Postiz has no account limit.
 
