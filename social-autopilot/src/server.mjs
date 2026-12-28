@@ -9,6 +9,7 @@ import { loadClients } from './config.mjs';
 import { openStore } from './store.mjs';
 import { createTelegram } from './telegram.mjs';
 import { createPostiz } from './postiz.mjs';
+import { createBuffer } from './buffer.mjs';
 import { createEngine } from './engine.mjs';
 
 const MAX_FILE = 48 * 1024 * 1024; // Telegram bots can send 50 MB
@@ -51,14 +52,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const clients = loadClients(env.CLIENTS_DIR || undefined), store = openStore(join(data, 'autopilot.db'));
   const telegram = env.TELEGRAM_BOT_TOKEN ? createTelegram({ token: env.TELEGRAM_BOT_TOKEN }) : null;
   const postiz = env.POSTIZ_API_KEY ? createPostiz({ url: env.POSTIZ_API_URL || 'http://postiz:5000/api/public/v1', key: env.POSTIZ_API_KEY }) : null;
+  const buffers = Object.fromEntries(Object.keys(clients).map((id) => [id, env[`BUFFER_KEY_${id.toUpperCase().replace(/-/g, '_')}`]]).filter(([, key]) => key).map(([id, key]) => [id, createBuffer({ key })]));
   // A finished YouTube, Instagram or Facebook post is added to the client's own website gallery.
   const website = async (c, v) => {
     const token = env[`SITE_TOKEN_${c.id.toUpperCase().replace(/-/g, '_')}`]; if (!c.website_api || !token) return;
     const r = await fetch(c.website_api, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(v), signal: AbortSignal.timeout(20_000) });
     if (!r.ok) throw new Error(`website answered ${r.status}`);
   };
-  const engine = createEngine({ store, telegram, postiz, clients, mediaDir, website, pairCode: env.PAIR_CODE });
-  createHttp({ engine, store, clients, mediaDir, token: env.STUDIO_TOKEN }).listen(Number(env.PORT) || 4400, () => console.log(`autopilot ready: ${Object.keys(clients).join(', ')} | telegram ${telegram ? 'on' : 'OFF'} | postiz ${postiz ? 'on' : 'OFF'}`));
+  const engine = createEngine({ store, telegram, postiz, buffers, clients, mediaDir, website, pairCode: env.PAIR_CODE });
+  createHttp({ engine, store, clients, mediaDir, token: env.STUDIO_TOKEN }).listen(Number(env.PORT) || 4400, () => console.log(`autopilot ready: ${Object.keys(clients).join(', ')} | telegram ${telegram ? 'on' : 'OFF'} | postiz ${postiz ? 'on' : 'OFF'} | buffer ${Object.keys(buffers).join(', ') || 'OFF'}`));
   if (telegram) {
     setInterval(() => engine.tick(), 60_000); engine.tick();
     (async () => {

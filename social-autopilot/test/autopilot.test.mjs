@@ -10,6 +10,7 @@ import { openStore } from '../src/store.mjs';
 import { createEngine, captionFor } from '../src/engine.mjs';
 import { createPostiz } from '../src/postiz.mjs';
 import { createTelegram } from '../src/telegram.mjs';
+import { createBuffer } from '../src/buffer.mjs';
 import { createHttp } from '../src/server.mjs';
 import { loadClients, normaliseClient } from '../src/config.mjs';
 import { checkItem, hasWord } from '../src/rules.mjs';
@@ -22,7 +23,7 @@ const base = normaliseClient({ ...loadClients().naikurana, start_date: '2026-12-
 const vid = (key, more = {}) => ({ key, kind: 'video', lane: 'brand', title: `Title ${key}`, captions: { default: `Caption ${key}` }, hashtags: '#kerala', media: ['a.mp4'], cover: 'a.jpg', evergreen: true, ...more });
 
 /** Real HTTP servers standing in for Telegram and Postiz, so the wire format is exercised too. */
-async function world({ client = base, start = '2026-12-28T10:01:00', pair = true, website } = {}) {
+async function world({ client = base, start = '2026-12-28T10:01:00', pair = true, website, buffers } = {}) {
   const w = { t: ist(start), tg: [], posts: new Map(), site: [], failPlatform: null, down: false, uploads: 0 };
   const dir = mkdtempSync(join(tmpdir(), 'ap-')); writeFileSync(join(dir, 'a.mp4'), 'video'); writeFileSync(join(dir, 'a.jpg'), 'pic');
   let n = 0;
@@ -40,7 +41,7 @@ async function world({ client = base, start = '2026-12-28T10:01:00', pair = true
     say(404, {});
   });
   w.store = openStore();
-  w.engine = createEngine({ store: w.store, telegram: createTelegram({ token: 'T', base: tgUrl }), postiz: createPostiz({ url: pzUrl, key: 'KEY' }), clients: { naikurana: client }, mediaDir: dir, now: () => w.t, pairCode: 'secret', website: website || (async (_c, v) => { w.site.push(v); }) });
+  w.engine = createEngine({ store: w.store, telegram: createTelegram({ token: 'T', base: tgUrl }), postiz: createPostiz({ url: pzUrl, key: 'KEY' }), buffers, clients: { naikurana: client }, mediaDir: dir, now: () => w.t, pairCode: 'secret', website: website || (async (_c, v) => { w.site.push(v); }) });
   w.dir = dir; w.close = () => { tgS.close(); pzS.close(); };
   w.say = (text, id = 7) => w.engine.onUpdate({ message: { from: { id, first_name: 'E' }, chat: { id: id * 10, type: 'private' }, text } });
   w.tap = (act, id = 7) => { const m = w.tg.findLast((x) => x.j?.reply_markup?.inline_keyboard?.length); const d = m.j.reply_markup.inline_keyboard.flat().find((b) => b.callback_data.startsWith(act + ':')).callback_data; return w.engine.onUpdate({ callback_query: { id: 'q', from: { id, first_name: 'E' }, data: d, message: { chat: { id: 70 }, message_id: 1 } } }); };
@@ -168,4 +169,38 @@ test('posting folder: only what is in it stays in line, a settled hold stays set
   renameSync(join(box, 'farm/fff.mp4'), out); o = await run(); assert.match(o, /1 taken out/, o); assert.equal(st('ff'), 'parked');
   renameSync(out, join(box, 'doctor/fff.mp4')); renameSync(join(box, 'doctor/ddd.mp4'), join(box, 'farm/ddd.mp4')); o = await run(); assert.match(o, /2 sent/, o); assert.equal(st('ff'), 'queued'); assert.equal(w.store.get('naikurana', 'dd').data.type, 'farm'); assert.deepEqual(w.store.get('naikurana', 'dd').holds, []);
   rmSync(root, { recursive: true }); s.close(); w.close();
+});
+test('Buffer: one approval also posts to Instagram, Facebook and LinkedIn, and the results are checked', async () => {
+  const b = { posts: [], uploads: 0, lists: 0, down: false };
+  const [s, url] = await listen(async (req, res) => {
+    const raw = await body(req), say = (o, code = 200) => { res.statusCode = code; res.end(JSON.stringify(o)); };
+    if (req.headers.authorization !== 'Bearer BK') return say({ message: 'bad key' }, 401);
+    if (b.down) return say({ message: 'down' }, 503);
+    if (req.url === '/up') { b.uploads++; b.meta = req.headers['upload-metadata']; assert.equal(Number(req.headers['upload-length']), raw.length); return say({ id: 'as' + b.uploads, status: 'ready' }, 201); }
+    const { query, variables: v } = JSON.parse(raw);
+    if (query.includes('organizations')) return say({ data: { account: { organizations: [{ id: 'org' }] } } });
+    if (query.includes('channels(')) return say({ data: { channels: ['instagram', 'facebook', 'linkedin'].map((x) => ({ id: 'c-' + x, name: x, service: x, isDisconnected: false, isLocked: false })) } });
+    if (query.includes('createPost')) { if (v.input.channelId === b.refuse) return say({ data: { createPost: { message: 'limit reached' } } }); const id = 'b' + (b.posts.length + 1); b.posts.push({ id, input: v.input, status: 'scheduled' }); return say({ data: { createPost: { post: { id } } } }); }
+    b.lists++; return say({ data: { posts: { edges: b.posts.map((p) => ({ node: { id: p.id, status: p.status, externalLink: p.link, error: p.error ? { message: p.error } : null } })) } } });
+  });
+  const client = { ...one, platforms: { x: { time: '18:30', mode: 'postiz' }, instagram: { time: '19:30', mode: 'buffer' }, facebook: { time: '20:00', mode: 'buffer' }, linkedin: { time: '21:00', mode: 'buffer' }, pinterest: { time: '20:30', mode: 'postiz', board: 'b1' } } };
+  const w = await world({ client, buffers: { naikurana: createBuffer({ key: 'BK', api: url, uploads: url + '/up' }) } });
+  w.engine.intake('naikurana', vid('v1')); await w.engine.tick(); assert.equal(b.posts.length, 0, 'nothing before approval');
+  await w.tap('ok'); await w.engine.tick();
+  assert.deepEqual(b.posts.map((p) => [p.input.channelId, p.input.dueAt]), [['c-instagram', '2026-12-28T14:00:00.000Z'], ['c-facebook', '2026-12-28T14:30:00.000Z'], ['c-linkedin', '2026-12-28T15:30:00.000Z']]);
+  assert.deepEqual(b.posts[0].input.assets, [{ video: { id: 'as1' } }]); assert.equal(b.uploads, 1, 'one upload for all three');
+  assert.deepEqual(b.posts[0].input.metadata, { instagram: { type: 'reel', shouldShareToFeed: true } }); assert.equal(b.posts[2].input.metadata, undefined);
+  assert.equal(Buffer.from(b.meta.split(',')[1].split(' ')[1], 'base64').toString(), 'org');
+  assert.equal(w.posts.size, 1, 'Pinterest still goes through Postiz');
+  w.t = ist('2026-12-28T21:20:00'); for (const x of w.posts.values()) { x.state = 'PUBLISHED'; x.releaseURL = 'https://pin/1'; }
+  b.down = true; await w.engine.tick(); assert.equal(w.store.get('naikurana', 'v1').status, 'scheduled', 'Buffer out of reach: wait, do not report a failure');
+  b.down = false; await w.engine.tick(); assert.equal(b.lists, 0, 'asks Buffer at most every 15 minutes');
+  b.posts[0].status = 'sent'; b.posts[0].link = 'https://ig/1'; b.posts[1].status = 'sent'; b.posts[1].link = 'https://fb/1'; b.posts[2].status = 'error'; b.posts[2].error = 'token expired';
+  w.t = ist('2026-12-28T21:36:00'); await w.engine.tick();
+  assert.equal(w.store.get('naikurana', 'v1').status, 'published'); assert.ok(w.texts().some((t) => t.includes('LinkedIn did not publish') && t.includes('token expired')));
+  assert.match(w.texts().at(-1), /https:\/\/ig\/1/); assert.deepEqual(w.site.map((v) => v.url), ['https://ig/1', 'https://fb/1']); w.close();
+  b.refuse = 'c-facebook'; const y = await world({ client, buffers: { naikurana: createBuffer({ key: 'BK', api: url, uploads: url + '/up' }) } });
+  const before = b.posts.length; y.engine.intake('naikurana', vid('v2')); await y.engine.tick(); await y.tap('ok'); for (let i = 0; i < 4; i++) await y.engine.tick();
+  assert.equal(b.posts.length - before, 2, 'the others are not posted again while one is retried'); assert.equal(y.texts().filter((t) => t.includes('limit reached')).length, 1); y.close();
+  const n = await world({ client }); n.engine.intake('naikurana', vid('v3')); await n.engine.tick(); await n.tap('ok'); assert.equal(n.texts().filter((t) => t.includes('Buffer is not connected yet')).length, 3, 'without a key: post by hand'); n.close(); s.close();
 });
