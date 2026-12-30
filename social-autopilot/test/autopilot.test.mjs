@@ -37,6 +37,7 @@ async function world({ client = base, start = '2026-12-28T10:01:00', pair = true
     if (u.pathname === '/upload') { w.uploads++; return say(201, { id: 'm' + w.uploads, path: `https://s/${w.uploads}.${/filename="[^"]+\.mp4"/.test(raw.toString()) ? 'mp4' : 'jpg'}` }); }
     if (u.pathname === '/posts' && req.method === 'POST') { const b = JSON.parse(raw); if (b.posts[0].settings.__type === w.failPlatform) return say(400, { msg: 'token expired' }); const id = 'p' + (w.posts.size + 1); w.posts.set(id, { id, b, state: 'QUEUE' }); return say(201, [{ postId: id, integration: b.posts[0].integration.id }]); }
     if (u.pathname === '/posts') return say(200, { posts: [...w.posts.values()].map(({ id, state, releaseURL, error }) => ({ id, state, releaseURL, error })) });
+    if (u.pathname.startsWith('/posts/') && req.method === 'DELETE') { w.posts.delete(u.pathname.split('/').pop()); return say(200, {}); }
     if (u.pathname.startsWith('/analytics/post/')) return say(200, [{ label: 'Views', data: [{ total: '120', date: 'x' }] }]);
     say(404, {});
   });
@@ -203,4 +204,15 @@ test('Buffer: one approval also posts to Instagram, Facebook and LinkedIn, and t
   const before = b.posts.length; y.engine.intake('naikurana', vid('v2')); await y.engine.tick(); await y.tap('ok'); for (let i = 0; i < 4; i++) await y.engine.tick();
   assert.equal(b.posts.length - before, 2, 'the others are not posted again while one is retried'); assert.equal(y.texts().filter((t) => t.includes('limit reached')).length, 1); y.close();
   const n = await world({ client }); n.engine.intake('naikurana', vid('v3')); await n.engine.tick(); await n.tap('ok'); assert.equal(n.texts().filter((t) => t.includes('Buffer is not connected yet')).length, 3, 'without a key: post by hand'); n.close(); s.close();
+});
+test('post now: only approved posts, brought forward without a double post', async () => {
+  const w = await world({ client: one }); w.engine.intake('naikurana', vid('v1')); await w.engine.tick();
+  assert.equal((await w.engine.postNow('naikurana', 'v1')).ok, false, 'not approved yet'); assert.equal(w.posts.size, 0);
+  await w.tap('ok'); assert.equal(w.posts.size, 3);
+  let r = await w.engine.postNow('naikurana', 'v1', ['instagram']); assert.deepEqual(r.sending, ['instagram']);
+  const ig = () => [...w.posts.values()].filter((x) => x.b.posts[0].settings.__type === 'instagram');
+  assert.equal(ig().length, 1, 'the waiting one was taken back'); assert.equal(ig()[0].b.date, new Date(w.t + 5 * 60_000).toISOString()); assert.equal(w.store.get('naikurana', 'v1').status, 'scheduled');
+  w.t += 4 * 60_000; r = await w.engine.postNow('naikurana', 'v1', ['instagram']); assert.equal(r.skipped.instagram, 'going out right now'); assert.equal(ig().length, 1);
+  ig()[0].state = 'PUBLISHED'; ig()[0].releaseURL = 'https://ig/1'; w.t += 20 * 60_000; await w.engine.tick();
+  r = await w.engine.postNow('naikurana', 'v1', ['instagram', 'youtube']); assert.equal(r.skipped.instagram, 'already live'); assert.deepEqual(r.sending, ['youtube']); assert.equal(ig().length, 1); w.close();
 });

@@ -32,6 +32,8 @@ export function createHttp({ engine, store, clients, mediaDir, token }) {
       if (req.method === 'GET' && file) { const s = await stat(join(mediaDir, file[1])).catch(() => null); return s ? send(res, 200, { name: file[1], bytes: s.size }) : send(res, 404, { error: 'Not found' }); }
       const one = path.match(/^\/items\/([a-z0-9-]+)\/([\w.-]{2,80})$/);
       if (one && req.method === 'DELETE') { const r = clients[one[1]] ? engine.park(one[1], one[2]) : { ok: false, error: 'Unknown client' }; return send(res, r.ok ? 200 : 409, r); }
+      const go = path.match(/^\/items\/([a-z0-9-]+)\/([\w.-]{2,80})\/now$/);
+      if (go && req.method === 'POST') { const only = new URL(req.url, 'http://x').searchParams.get('platforms'); const r = await engine.postNow(go[1], go[2], only ? only.split(',') : undefined); return send(res, r.ok ? 200 : 409, r); }
       const it = path.match(/^\/items\/([a-z0-9-]+)$/);
       if (it && !clients[it[1]]) return send(res, 404, { error: 'Unknown client' });
       if (it && req.method === 'GET') return send(res, 200, store.list(it[1]).map((r) => ({ key: r.key, title: r.data.title, status: r.status, date: r.date, holds: r.holds, posts: r.posts, repost_of: r.data.repost_of, type: r.data.type, edited: !!r.data.edited, sig: h(JSON.stringify(r.data)).toString('hex') })));

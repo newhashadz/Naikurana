@@ -105,11 +105,11 @@ export function createEngine({ store, telegram, postiz, buffers = {}, clients, m
     return schedule(c, store.get(c.id, row.key));
   }
   const working = new Set(); // one run per post at a time, or the minute check could post it twice
-  async function schedule(c, row) {
+  async function schedule(c, row, rush = false) {
     const id = `${c.id}/${row.key}`; if (working.has(id)) return; working.add(id);
-    try { await scheduleOnce(c, store.get(c.id, row.key)); } finally { working.delete(id); }
+    try { await scheduleOnce(c, store.get(c.id, row.key), rush); } finally { working.delete(id); }
   }
-  async function scheduleOnce(c, row) {
+  async function scheduleOnce(c, row, rush) {
     const it = row.data, posts = { ...row.posts }, hubs = {}; let coverUp;
     const off = c.utc_offset_minutes; let late = now() + GAP;
     const hubFor = async (mode) => {
@@ -120,7 +120,7 @@ export function createEngine({ store, telegram, postiz, buffers = {}, clients, m
     for (const p of wanted(c, it)) {
       if (posts[p]?.id || posts[p]?.manual) continue; // already done: safe to run again after a crash
       const cfg = c.platforms[p]; let when = slotMs(row.date, timeOf(c, it, p), off);
-      if (when < now() + GAP) { when = late; late += GAP; }
+      if (rush || when < now() + GAP) { when = late; late += GAP; }
       const manual = async (why) => { posts[p] = { manual: true, why, when }; await tell(c.id, `📋 ${NAMES[p]}: please post this one by hand (${why}).\nUse the file above. Caption to copy:`); await tell(c.id, captionFor(it, p)); };
       const via = cfg.mode === 'buffer' ? 'Buffer' : 'Postiz', hub = cfg.mode === 'manual' ? null : (hubs[via] ||= await hubFor(cfg.mode));
       if (!hub) await manual(cfg.why || 'automatic posting is not approved there yet');
@@ -146,6 +146,31 @@ export function createEngine({ store, telegram, postiz, buffers = {}, clients, m
     if (ok.length) await tell(c.id, `✅ Scheduled for ${niceDate(row.date)}: ${it.title}\n${lines.join('\n')}`);
     const final = bad.filter(([, v]) => v.tries >= 3);
     if (final.length) await tell(c.id, `⚠️ Could not schedule ${it.title}\n${final.map(([p, v]) => `• ${NAMES[p]}: ${v.error}`).join('\n')}`);
+  }
+
+  /** Sends an approved post out within minutes: brings it forward, or fills in accounts that were missing or failed before. */
+  async function postNow(clientId, key, only) {
+    const c = clients[clientId], r = store.get(clientId, key); if (!c || !r) return { ok: false, error: 'No such post' };
+    if (!r.approved_by || !['scheduled', 'published', 'failed'].includes(r.status)) return { ok: false, error: 'Only an approved post can go out' };
+    const id = `${c.id}/${key}`; if (working.has(id)) return { ok: false, error: 'Busy with this post, try again' }; working.add(id);
+    const sending = [], skipped = {};
+    try {
+      const posts = { ...r.posts };
+      for (const p of wanted(c, r.data).filter((x) => !only || only.includes(x))) {
+        const v = posts[p];
+        if (v?.url) { skipped[p] = 'already live'; continue; }
+        if (v?.id && !v.failed) {
+          // Never risk a double post: only a post that is still waiting, with time to spare, is taken back.
+          if (v.via) { skipped[p] = 'already waiting in Buffer'; continue; }
+          if (v.when < now() + 2 * 60_000) { skipped[p] = 'going out right now'; continue; }
+          await postiz.remove(v.id);
+        }
+        delete posts[p]; sending.push(p); store.set(c.id, key, { posts });
+      }
+      if (sending.length) { store.set(c.id, key, { posts, status: 'approved', date: localDate(now(), c.utc_offset_minutes) }); store.log(c.id, key, 'studio', `post now: ${sending.join(', ')}`); }
+    } finally { working.delete(id); }
+    if (sending.length) await schedule(c, store.get(c.id, key), true);
+    return { ok: true, sending, skipped, posts: store.get(c.id, key).posts };
   }
 
   // ── checking what really went out ──
@@ -305,5 +330,5 @@ export function createEngine({ store, telegram, postiz, buffers = {}, clients, m
     if (text === '/stats' && postiz) { for (const cid of mine) await report(clients[cid]); return; }
     return say('Commands: /queue (what is coming), /holds (waiting on you), /release <name>, /stats (last 7 days), /usehere (in a group: send posts there).');
   }
-  return { intake, park, tick, onUpdate, pick };
+  return { intake, park, postNow, tick, onUpdate, pick };
 }
