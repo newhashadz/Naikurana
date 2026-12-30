@@ -9,6 +9,9 @@ interface Props { product: Product; variants: Variant[]; s: Settings; crumbs: [s
 const { product, variants, s, crumbs, rating } = Astro.props;
 const refs = product.images?.length ? product.images : ['box', 'seeds', 'pod', 'farm', 'founders'];
 const dets = DETAIL_KEYS.map(([k, l]) => [l, String((product.details as any)?.[k] ?? '').trim()]).filter(([, v]) => v && !/\[/.test(v));
+// Small copies for the 74 px photo buttons. Any other photo falls back to its smallest size.
+const SMALL = new Set(['box', 'seeds', 'pod', 'farm', 'founders']);
+const thumb = (src: string) => { const n = /^\/img\/([a-z-]+)-\d+\.webp$/.exec(src)?.[1]; return n && SMALL.has(n) ? `/img/${n}-160.webp` : src; };
 const imgs = (await Promise.all(refs.map((r) => img(r)))).filter(Boolean);
 ---
 <section class="blk" style="padding-top:clamp(24px,3vw,40px)">
@@ -16,8 +19,8 @@ const imgs = (await Promise.all(refs.map((r) => img(r)))).filter(Boolean);
   <nav class="crumbs" aria-label="Breadcrumb"><ol>{crumbs.map(([l, u], i) => <li>{i < crumbs.length - 1 ? <a href={u}>{l}</a> : <span aria-current="page">{l}</span>}</li>)}</ol></nav>
   <div class="pdp">
    <div class="gall">
-    <div class="main"><img id="gm" class={imgs[0]?.src.includes('box') ? '' : 'cover'} src={imgs[0]?.src} srcset={imgs[0]?.srcset} sizes="(min-width:960px) 45vw, 92vw" width={imgs[0]?.width} height={imgs[0]?.height} alt={imgs[0]?.alt || 'Naikurana herbal food supplement box'} fetchpriority="high" /></div>
-    <div class="thumbs" role="list">{imgs.map((m, i) => m && <button type="button" role="listitem" aria-current={i === 0 ? 'true' : 'false'} data-src={m.src} data-srcset={m.srcset} data-alt={m.alt} data-box={m.src.includes('box') ? '1' : ''} aria-label={`Show photo ${i + 1}: ${m.alt}`}><img src={m.src} width="74" height="74" loading="lazy" alt="" /></button>)}</div>
+    <div class="main"><img id="gm" class={imgs[0]?.src.includes('box') ? '' : 'cover'} src={imgs[0]?.src} srcset={imgs[0]?.srcset} sizes="(min-width:960px) 45vw, 76vw" width={imgs[0]?.width} height={imgs[0]?.height} alt={imgs[0]?.alt || 'Naikurana herbal food supplement box'} fetchpriority="high" /></div>
+    <div class="thumbs" role="list">{imgs.map((m, i) => m && <button type="button" role="listitem" aria-current={i === 0 ? 'true' : 'false'} data-src={m.src} data-srcset={m.srcset} data-alt={m.alt} data-box={m.src.includes('box') ? '1' : ''} aria-label={`Show photo ${i + 1}: ${m.alt}`}><img src={thumb(m.src)} width="74" height="74" loading="lazy" alt="" /></button>)}</div>
    </div>
    <div>
     <p class="eyebrow"><Icon name="leaf" />{product.category_line || 'Herbal food supplement'}</p>
