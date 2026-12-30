@@ -64,6 +64,7 @@ services:
       STUDIO_TOKEN: ${STUDIO_TOKEN:?}
       POSTIZ_API_KEY: ${POSTIZ_API_KEY:-}
       SITE_TOKEN_NAIKURANA: ${SITE_TOKEN_NAIKURANA:-}
+      BUFFER_KEY_NAIKURANA: ${BUFFER_KEY_NAIKURANA:-}   # Buffer posts to this brand's Instagram, Facebook and LinkedIn
       DATA_DIR: /data
       CODE_URL: ${CODE_URL:-https://codeload.github.com/newhashadz/naikurana/tar.gz/refs/heads/main}
       CODE_TOKEN: ${CODE_TOKEN:-}   # only once the repository is private: a read-only GitHub token

@@ -9,6 +9,7 @@ import { loadClients } from './config.mjs';
 import { openStore } from './store.mjs';
 import { createTelegram } from './telegram.mjs';
 import { createPostiz } from './postiz.mjs';
+import { createBuffer } from './buffer.mjs';
 import { createEngine } from './engine.mjs';
 
 const MAX_FILE = 48 * 1024 * 1024; // Telegram bots can send 50 MB
@@ -31,6 +32,8 @@ export function createHttp({ engine, store, clients, mediaDir, token }) {
       if (req.method === 'GET' && file) { const s = await stat(join(mediaDir, file[1])).catch(() => null); return s ? send(res, 200, { name: file[1], bytes: s.size }) : send(res, 404, { error: 'Not found' }); }
       const one = path.match(/^\/items\/([a-z0-9-]+)\/([\w.-]{2,80})$/);
       if (one && req.method === 'DELETE') { const r = clients[one[1]] ? engine.park(one[1], one[2]) : { ok: false, error: 'Unknown client' }; return send(res, r.ok ? 200 : 409, r); }
+      const go = path.match(/^\/items\/([a-z0-9-]+)\/([\w.-]{2,80})\/now$/);
+      if (go && req.method === 'POST') { const only = new URL(req.url, 'http://x').searchParams.get('platforms'); const r = await engine.postNow(go[1], go[2], only ? only.split(',') : undefined); return send(res, r.ok ? 200 : 409, r); }
       const it = path.match(/^\/items\/([a-z0-9-]+)$/);
       if (it && !clients[it[1]]) return send(res, 404, { error: 'Unknown client' });
       if (it && req.method === 'GET') return send(res, 200, store.list(it[1]).map((r) => ({ key: r.key, title: r.data.title, status: r.status, date: r.date, holds: r.holds, posts: r.posts, repost_of: r.data.repost_of, type: r.data.type, edited: !!r.data.edited, sig: h(JSON.stringify(r.data)).toString('hex') })));
@@ -51,14 +54,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const clients = loadClients(env.CLIENTS_DIR || undefined), store = openStore(join(data, 'autopilot.db'));
   const telegram = env.TELEGRAM_BOT_TOKEN ? createTelegram({ token: env.TELEGRAM_BOT_TOKEN }) : null;
   const postiz = env.POSTIZ_API_KEY ? createPostiz({ url: env.POSTIZ_API_URL || 'http://postiz:5000/api/public/v1', key: env.POSTIZ_API_KEY }) : null;
+  const buffers = Object.fromEntries(Object.keys(clients).map((id) => [id, env[`BUFFER_KEY_${id.toUpperCase().replace(/-/g, '_')}`]]).filter(([, key]) => key).map(([id, key]) => [id, createBuffer({ key })]));
   // A finished YouTube, Instagram or Facebook post is added to the client's own website gallery.
   const website = async (c, v) => {
     const token = env[`SITE_TOKEN_${c.id.toUpperCase().replace(/-/g, '_')}`]; if (!c.website_api || !token) return;
     const r = await fetch(c.website_api, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(v), signal: AbortSignal.timeout(20_000) });
     if (!r.ok) throw new Error(`website answered ${r.status}`);
   };
-  const engine = createEngine({ store, telegram, postiz, clients, mediaDir, website, pairCode: env.PAIR_CODE });
-  createHttp({ engine, store, clients, mediaDir, token: env.STUDIO_TOKEN }).listen(Number(env.PORT) || 4400, () => console.log(`autopilot ready: ${Object.keys(clients).join(', ')} | telegram ${telegram ? 'on' : 'OFF'} | postiz ${postiz ? 'on' : 'OFF'}`));
+  const engine = createEngine({ store, telegram, postiz, buffers, clients, mediaDir, website, pairCode: env.PAIR_CODE });
+  createHttp({ engine, store, clients, mediaDir, token: env.STUDIO_TOKEN }).listen(Number(env.PORT) || 4400, () => console.log(`autopilot ready: ${Object.keys(clients).join(', ')} | telegram ${telegram ? 'on' : 'OFF'} | postiz ${postiz ? 'on' : 'OFF'} | buffer ${Object.keys(buffers).join(', ') || 'OFF'}`));
   if (telegram) {
     setInterval(() => engine.tick(), 60_000); engine.tick();
     (async () => {

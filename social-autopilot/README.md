@@ -5,7 +5,7 @@ Every day it sends the next video to Telegram. Someone taps **Approve**, and it 
 ```
 content/<client>/queue.json ─► autopilot ─► Telegram: Approve / Edit caption / Another day / Do not use
                                    │
-                                   ├─► Postiz ─► Instagram, Facebook, LinkedIn, X
+                                   ├─► Postiz or Buffer ─► Instagram, Facebook, LinkedIn, X
                                    ├─► copy-and-paste message for YouTube and Pinterest (until those apps are approved)
                                    └─► website gallery, once a Reel or video is live
 ```
@@ -71,6 +71,8 @@ When YouTube or Pinterest approves the app, change `"mode": "manual"` to `"posti
 1. In Postiz, connect the client's accounts and put them in a **group** with the client's name.
 2. Copy `clients/example.json` to `clients/<client>.json`; set `postiz_group`, hours and wording rules.
 3. Add `content/<client>/queue.json`, restart, and pair the approver with `/pair <client> <code>`. One agency group with a topic per client works well: send `/usehere <client>` in each topic.
+
+If a client has no Meta app of its own, set `"mode": "buffer"` for Instagram and Facebook in its file, connect those accounts in the client's Buffer account (the free plan has 3 channels), and put that account's API key in `BUFFER_KEY_<CLIENT ID>` (one line per client in `compose.yml`). LinkedIn works the same way if it has no app either. Until the key is there, the robot sends the captions to post by hand.
 
 Each client has its own approvers, hours, rules and queue. Ten clients with six accounts each is 60 accounts; a self-hosted Postiz has no account limit.
 

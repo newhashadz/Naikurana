@@ -14,8 +14,8 @@
   "platforms": {
     "youtube": { "time": "18:00", "mode": "postiz" },
     "x": { "time": "18:30", "mode": "postiz" },
-    "instagram": { "time": "19:30", "mode": "postiz" },
-    "facebook": { "time": "20:00", "mode": "postiz" },
+    "instagram": { "time": "19:30", "mode": "buffer" },
+    "facebook": { "time": "20:00", "mode": "buffer" },
     "pinterest": { "time": "20:30", "mode": "manual", "why": "Pinterest has not approved our own app yet", "board": "" },
     "linkedin": { "time": "21:00", "mode": "postiz" }
   },

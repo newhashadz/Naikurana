@@ -19,9 +19,11 @@ export function captionFor(item, platform) {
   return full.length <= LIMIT[platform] ? full : full.slice(0, LIMIT[platform] - 1).replace(/\s+\S*$/, '') + '…';
 }
 
-export function createEngine({ store, telegram, postiz, clients, mediaDir, now = Date.now, website = async () => {}, pairCode = '' }) {
+export function createEngine({ store, telegram, postiz, buffers = {}, clients, mediaDir, now = Date.now, website = async () => {}, pairCode = '' }) {
   const media = (item) => (item.media || []).map((m) => join(mediaDir, m));
   // Where a brand's messages go: its Telegram group (or one topic in it) if set, otherwise each approver's own chat.
+  // Each platform posts through Postiz, or through the brand's own Buffer account when its mode is "buffer".
+  const toolFor = (c, mode) => (mode === 'buffer' ? buffers[c.id] : postiz);
   const places = (client) => { const g = store.kv(`room:${client}`); return g ? [g] : store.people(client).map((p) => p.chat_id); };
   const tell = async (client, text, rows) => { let last; for (const p of places(client)) last = await telegram.send(p, text, rows); return last; };
   const fits = (item, p) => !(p === 'youtube' && item.kind !== 'video');
@@ -103,30 +105,36 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
     return schedule(c, store.get(c.id, row.key));
   }
   const working = new Set(); // one run per post at a time, or the minute check could post it twice
-  async function schedule(c, row) {
+  async function schedule(c, row, rush = false) {
     const id = `${c.id}/${row.key}`; if (working.has(id)) return; working.add(id);
-    try { await scheduleOnce(c, store.get(c.id, row.key)); } finally { working.delete(id); }
+    try { await scheduleOnce(c, store.get(c.id, row.key), rush); } finally { working.delete(id); }
   }
-  async function scheduleOnce(c, row) {
-    const it = row.data, posts = { ...row.posts }; let channels = {}, uploaded, coverUp, problem = '';
+  async function scheduleOnce(c, row, rush) {
+    const it = row.data, posts = { ...row.posts }, hubs = {}; let coverUp;
     const off = c.utc_offset_minutes; let late = now() + GAP;
-    try { if (!postiz) throw new Error('not set up yet'); channels = await postiz.channels(c.postiz_group); } catch (e) { problem = e.message; }
+    const hubFor = async (mode) => {
+      const h = { tool: toolFor(c, mode), channels: {}, problem: '' };
+      if (h.tool) try { h.channels = await h.tool.channels(c.postiz_group); } catch (e) { h.problem = e.message; }
+      return h;
+    };
     for (const p of wanted(c, it)) {
       if (posts[p]?.id || posts[p]?.manual) continue; // already done: safe to run again after a crash
       const cfg = c.platforms[p]; let when = slotMs(row.date, timeOf(c, it, p), off);
-      if (when < now() + GAP) { when = late; late += GAP; }
+      if (rush || when < now() + GAP) { when = late; late += GAP; }
       const manual = async (why) => { posts[p] = { manual: true, why, when }; await tell(c.id, `📋 ${NAMES[p]}: please post this one by hand (${why}).\nUse the file above. Caption to copy:`); await tell(c.id, captionFor(it, p)); };
-      if (cfg.mode === 'manual') await manual(cfg.why || 'automatic posting is not approved there yet');
-      else if (problem) { if (/not set up/.test(problem)) await manual('the posting tool is not connected yet'); else posts[p] = { error: problem, when, tries: (posts[p]?.tries || 0) + 1 }; }
-      else if (!channels[p]) await manual('this account is not connected in Postiz yet');
+      const via = cfg.mode === 'buffer' ? 'Buffer' : 'Postiz', hub = cfg.mode === 'manual' ? null : (hubs[via] ||= await hubFor(cfg.mode));
+      if (!hub) await manual(cfg.why || 'automatic posting is not approved there yet');
+      else if (!hub.tool) await manual(`${via} is not connected yet`);
+      else if (hub.problem) posts[p] = { error: hub.problem, when, tries: (posts[p]?.tries || 0) + 1 };
+      else if (!hub.channels[p]) await manual(`this account is not connected in ${via} yet`);
       else if (p === 'pinterest' && !cfg.board) await manual('no Pinterest board is chosen yet');
       else if (p === 'pinterest' && it.kind === 'video' && !it.cover) await manual('a Pinterest video needs a cover picture');
       else {
         try {
-          if (!uploaded) { uploaded = []; for (const m of media(it)) uploaded.push(await postiz.upload(m)); }
-          let files = uploaded;
-          if (p === 'pinterest' && it.kind === 'video') { coverUp ||= await postiz.upload(join(mediaDir, it.cover)); files = [uploaded[0], coverUp]; }
-          posts[p] = { id: await postiz.schedule({ integration: channels[p], platform: p, item: it, cfg, content: captionFor(it, p), media: files, when }), when };
+          if (!hub.uploaded) { const done = []; for (const m of media(it)) done.push(await hub.tool.upload(m)); hub.uploaded = done; }
+          let files = hub.uploaded;
+          if (p === 'pinterest' && it.kind === 'video') { coverUp ||= await hub.tool.upload(join(mediaDir, it.cover)); files = [hub.uploaded[0], coverUp]; }
+          posts[p] = { id: await hub.tool.schedule({ integration: hub.channels[p], platform: p, item: it, cfg, content: captionFor(it, p), media: files, when }), when, ...(via === 'Buffer' ? { via: 'buffer' } : {}) };
         } catch (e) { posts[p] = { error: e.message, when, tries: (posts[p]?.tries || 0) + 1 }; }
       }
       store.set(c.id, row.key, { posts });
@@ -140,21 +148,51 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
     if (final.length) await tell(c.id, `⚠️ Could not schedule ${it.title}\n${final.map(([p, v]) => `• ${NAMES[p]}: ${v.error}`).join('\n')}`);
   }
 
+  /** Sends an approved post out within minutes: brings it forward, or fills in accounts that were missing or failed before. */
+  async function postNow(clientId, key, only) {
+    const c = clients[clientId], r = store.get(clientId, key); if (!c || !r) return { ok: false, error: 'No such post' };
+    if (!r.approved_by || !['scheduled', 'published', 'failed'].includes(r.status)) return { ok: false, error: 'Only an approved post can go out' };
+    const id = `${c.id}/${key}`; if (working.has(id)) return { ok: false, error: 'Busy with this post, try again' }; working.add(id);
+    const sending = [], skipped = {};
+    try {
+      const posts = { ...r.posts };
+      for (const p of wanted(c, r.data).filter((x) => !only || only.includes(x))) {
+        const v = posts[p];
+        if (v?.url) { skipped[p] = 'already live'; continue; }
+        if (v?.id && !v.failed) {
+          // Never risk a double post: only a post that is still waiting, with time to spare, is taken back.
+          if (v.via) { skipped[p] = 'already waiting in Buffer'; continue; }
+          if (v.when < now() + 2 * 60_000) { skipped[p] = 'going out right now'; continue; }
+          await postiz.remove(v.id);
+        }
+        delete posts[p]; sending.push(p); store.set(c.id, key, { posts });
+      }
+      if (sending.length) { store.set(c.id, key, { posts, status: 'approved', date: localDate(now(), c.utc_offset_minutes) }); store.log(c.id, key, 'studio', `post now: ${sending.join(', ')}`); }
+    } finally { working.delete(id); }
+    if (sending.length) await schedule(c, store.get(c.id, key), true);
+    return { ok: true, sending, skipped, posts: store.get(c.id, key).posts };
+  }
+
   // ── checking what really went out ──
   async function verify(c) {
-    if (!postiz) return;
     const rows = store.list(c.id, 'scheduled'); if (!rows.length) return;
     const due = (v) => v.id && !v.url && !v.failed && v.when < now() - 15 * 60_000;
     const open = rows.filter((r) => Object.values(r.posts).some(due));
-    let live = [];
-    if (open.length) { const w = open.flatMap((r) => Object.values(r.posts).filter((v) => v?.when).map((v) => v.when)); live = await postiz.posts(Math.min(...w) - 86400_000, Math.max(...w) + 86400_000); }
+    const live = {}; // answers per tool; a tool that cannot be reached is simply asked again later
+    for (const mode of ['postiz', 'buffer']) {
+      const w = open.flatMap((r) => Object.values(r.posts).filter((v) => due(v) && (v.via || 'postiz') === mode).map((v) => v.when)), tool = toolFor(c, mode);
+      if (!w.length || !tool) continue;
+      if (mode === 'buffer') { const last = store.kv(`buffer:${c.id}`) || 0; if (now() - last < 15 * 60_000) continue; store.setKv(`buffer:${c.id}`, now()); } // 250 requests a day
+      try { live[mode] = await tool.posts(Math.min(...w) - 86400_000, Math.max(...w) + 86400_000); } catch (e) { console.error(`${c.id}: ${e.message}`); }
+    }
     for (const r of rows) {
       const posts = { ...r.posts }; let changed = false;
       for (const [p, v] of Object.entries(posts)) {
-        if (!v || !due(v)) continue;
-        const m = live.find((x) => x.id === v.id);
+        const seen = live[v?.via || 'postiz'];
+        if (!v || !due(v) || !seen) continue;
+        const m = seen.find((x) => x.id === v.id);
         if (m?.state === 'PUBLISHED') { v.url = m.releaseURL || 'published'; changed = true; if (/^https:/.test(v.url) && ['youtube', 'instagram', 'facebook'].includes(p)) await website(c, { url: v.url, title: r.data.title, description: r.data.captions.english || '' }).catch((e) => store.log(c.id, r.key, 'website', e.message)); }
-        else if (m?.state === 'ERROR' || !m || v.when < now() - 6 * 3600_000) { v.failed = m?.error ? String(m.error).slice(0, 160) : m ? 'still waiting after 6 hours' : 'the post is no longer in Postiz'; changed = true; await tell(c.id, `⚠️ ${NAMES[p]} did not publish “${r.data.title}”: ${v.failed}`); }
+        else if (m?.state === 'ERROR' || !m || v.when < now() - 6 * 3600_000) { v.failed = m?.error ? String(m.error).slice(0, 160) : m ? 'still waiting after 6 hours' : `the post is no longer in ${v.via === 'buffer' ? 'Buffer' : 'Postiz'}`; changed = true; await tell(c.id, `⚠️ ${NAMES[p]} did not publish “${r.data.title}”: ${v.failed}`); }
       }
       const real = Object.entries(posts).filter(([p, v]) => !p.startsWith('_') && v);
       const done = real.every(([, v]) => v.url || v.failed || v.manual || v.error);
@@ -170,7 +208,7 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
     const out = [];
     for (const r of rows) {
       let score = 0;
-      for (const [p, v] of Object.entries(r.posts)) { if (!v?.id || !v.url) continue; try { const a = await postiz.analytics(v.id); for (const m of a || []) if (/view|impression|reach/i.test(m.label)) { score += Number(m.data?.at(-1)?.total) || 0; break; } } catch { /* not every platform has numbers */ } }
+      for (const [p, v] of Object.entries(r.posts)) { if (!v?.id || !v.url || v.via) continue; try { const a = await postiz.analytics(v.id); for (const m of a || []) if (/view|impression|reach/i.test(m.label)) { score += Number(m.data?.at(-1)?.total) || 0; break; } } catch { /* not every platform has numbers */ } }
       store.set(c.id, r.key, { posts: { ...r.posts, _score: score } }); out.push([score, r.data.title]);
     }
     out.sort((a, b) => b[0] - a[0]);
@@ -292,5 +330,5 @@ export function createEngine({ store, telegram, postiz, clients, mediaDir, now =
     if (text === '/stats' && postiz) { for (const cid of mine) await report(clients[cid]); return; }
     return say('Commands: /queue (what is coming), /holds (waiting on you), /release <name>, /stats (last 7 days), /usehere (in a group: send posts there).');
   }
-  return { intake, park, tick, onUpdate, pick };
+  return { intake, park, postNow, tick, onUpdate, pick };
 }
