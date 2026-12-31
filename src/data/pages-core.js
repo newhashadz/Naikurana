@@ -42,8 +42,8 @@ export const CORE_PAGES = [
     slug: '', template: 'home', status: 'published', system: true, page_code: 'HOME',
     title: 'Home: What is Naikurana',
     seo: {
-      title: 'Naikurana (നായ്ക്കുരണ) Powder: What It Is, Uses, Price', keyword: 'naikurana',
-      description: 'Naikurana is velvet bean powder from our own farm in Kannur, Kerala. See what it is, how families take it, and packs from ₹1,300. Delivered worldwide.',
+      title: 'Naikurana Powder From Our Own Kannur Farm | Uses, Price', keyword: 'naikurana',
+      description: 'Naikurana (നായ്ക്കുരണ, velvet bean), grown by one family in Kannur and lab-tested. What it is, how to take it in milk, and packs from ₹1,300. We ship worldwide.',
     },
     blocks: [
       { type: 'home_hero', eyebrow: 'Herbal food supplement and health drink from Kannur, Kerala', h1: 'What is Naikurana?',

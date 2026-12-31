@@ -1,3 +1,4 @@
+import { langOf, versionsOf, type Lang } from './langs';
 import { CORE_PAGES } from '../data/pages-core.js';
 import { INFO_PAGES, POLICY_PAGES, LANDING_PAGES } from '../data/pages-info.js';
 import { ARTICLES } from '../data/articles.js';
@@ -42,7 +43,7 @@ export async function listPublishedPages() {
 
 const seedArticle = (a: Article): Article => ({ ...a, status: 'published', seo: a.seo || {}, sources: a.sources || [], author: 'Naikurana team' });
 
-export async function getArticles(opts: { limit?: number; category?: string; lang?: 'en' | 'ml' | 'all'; light?: boolean } = {}) {
+export async function getArticles(opts: { limit?: number; category?: string; lang?: Lang | 'all'; light?: boolean } = {}) {
   const limit = opts.limit ?? 50, lang = opts.lang ?? 'en';
   return safeRead(
     (sql) => sql<Article[]>`select ${opts.light ? sql`slug, title, excerpt, category, tags, target_keyword, related_page, cover_media_id, published_at, updated_at, lang, alt_slug` : sql`*`} from articles where status = 'published' and (published_at is null or published_at <= now())
@@ -102,16 +103,14 @@ export async function getAnnouncements() {
   );
 }
 
-/** The same guide in the other language, when it is live. */
-export async function getTranslation(a: Article): Promise<{ slug: string; title: string; lang: string } | null> {
-  const all = await getArticles({ limit: 1000, lang: 'all', light: true });
-  const t = a.lang === 'ml' ? all.find((x) => x.slug === a.alt_slug) : all.find((x) => x.lang === 'ml' && x.alt_slug === a.slug);
-  return t ? { slug: t.slug, title: t.title, lang: t.lang || 'en' } : null;
+/** The same guide in every language it is live in, English first. Empty when there is only one. */
+export async function getVersions(a: Article) {
+  return versionsOf(a, await getArticles({ limit: 1000, lang: 'all', light: true }));
 }
 
 /** Articles most related to `a`: same tags, same category, overlapping keyword words. Newest wins ties. */
 export async function getRelatedArticles(a: Article, n = 3) {
-  const all = (await getArticles({ limit: 80, light: true, lang: a.lang === 'ml' ? 'ml' : 'en' })).filter((x) => x.slug !== a.slug);
+  const all = (await getArticles({ limit: 80, light: true, lang: langOf(a.lang) })).filter((x) => x.slug !== a.slug);
   const words = (s?: string | null) => new Set(String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3));
   const mine = words(`${a.target_keyword || ''} ${a.title}`);
   const tags = new Set((a.tags || []).map((t) => t.toLowerCase()));

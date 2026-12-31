@@ -11,7 +11,7 @@ const groups: [string, typeof pages][] = [['Main', pages.filter((p) => ['home', 
 <Site title="Sitemap | Naikurana" description="Every page on naikurana.com." >
  <section class="blk"><div class="wrap"><h1 style="font-size:40px;margin-bottom:24px">Sitemap</h1>
   <div class="grid3">{groups.map(([g, list]) => <div><h2 style="font-size:22px;margin-bottom:10px">{g}</h2><ul class="ticks">{list.map((p) => <li><a class="lnk-u" href={'/' + p.slug}>{p.seo?.title?.split(/ [–|] /)[0] || p.slug || 'Home'}</a></li>)}</ul></div>)}
-   <div><h2 style="font-size:22px;margin-bottom:10px">Health topics</h2><ul class="ticks">{topics.map((t) => <li><a class="lnk-u" href={topicPath(t)}>{t.name}</a></li>)}<li><a class="lnk-u" href="/ml" lang="ml">മലയാളം</a></li></ul></div>
+   <div><h2 style="font-size:22px;margin-bottom:10px">Health topics</h2><ul class="ticks">{topics.map((t) => <li><a class="lnk-u" href={topicPath(t)}>{t.name}</a></li>)}<li><a class="lnk-u" href="/ml" lang="ml">മലയാളം</a></li><li><a class="lnk-u" href="/learn/naikurana-in-tamil" lang="ta">தமிழ்</a></li></ul></div>
    <div><h2 style="font-size:22px;margin-bottom:10px">Articles</h2><ul class="ticks">{arts.map((a) => <li><a class="lnk-u" href={`/learn/${a.slug}`}>{a.title}</a></li>)}</ul></div></div>
  </div></section>
 </Site>
