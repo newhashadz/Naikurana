@@ -1,3 +1,4 @@
+import { LANGS, langOf, versionsOf } from './langs';
 import { listPublishedPages, getArticles } from './content';
 import { img } from './media';
 import { siteUrl } from './env';
@@ -17,8 +18,7 @@ export async function pageEntries() {
 export async function articleEntries() {
   const base = siteUrl();
   const arts = await getArticles({ limit: 1000, lang: 'all', light: true });
-  const live = new Set(arts.map((a) => a.slug));
-  const pair = (a: (typeof arts)[number]) => { const o = a.lang === 'ml' ? (a.alt_slug && live.has(a.alt_slug) ? { slug: a.alt_slug } : null) : arts.find((x) => x.lang === 'ml' && x.alt_slug === a.slug); if (!o) return undefined; const en = a.lang === 'ml' ? o.slug : a.slug, ml = a.lang === 'ml' ? a.slug : o.slug; return [['en-IN', en], ['ml-IN', ml], ['x-default', en]].map(([lang, s]) => ({ lang, href: `${base}/learn/${s}` })); };
+  const pair = (a: (typeof arts)[number]) => { const v = versionsOf(a, arts); return v.length ? [...v.map((x) => ({ lang: LANGS[langOf(x.lang)].bcp, href: `${base}/learn/${x.slug}` })), { lang: 'x-default', href: `${base}/learn/${v[0].slug}` }] : undefined; };
   const newest = (l: typeof arts) => l.map((a) => String(a.updated_at ? new Date(a.updated_at).toISOString() : '')).sort().at(-1) || undefined;
   const hubs = [...(await articlesByTopic()).filter((x) => x.articles.length).map((x) => ({ loc: base + topicPath(x.topic), lastmod: newest(x.articles), priority: 0.7 })),
     ...(arts.some((a) => a.lang === 'ml') ? [{ loc: base + '/ml', lastmod: newest(arts.filter((a) => a.lang === 'ml')), priority: 0.7 }] : [])] as { loc: string; lastmod?: string; priority: number; images?: { loc: string; title?: string }[]; alts?: { lang: string; href: string }[] }[];

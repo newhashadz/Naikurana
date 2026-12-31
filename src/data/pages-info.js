@@ -43,7 +43,7 @@ export const INFO_PAGES = [
   // ─────────────────────────── Product page (top section is built from the Products module) ───────────────────────────
   {
     slug: 'shop/naikurana', template: 'product', status: 'published', system: true, page_code: 'PDP', title: 'Shop: Naikurana',
-    seo: { title: 'Buy Naikurana Powder Online | From Our Farm, from ₹1,300', keyword: 'buy naikurana', description: 'Buy Naikurana powder from our own farm in Kannur, lab-tested in every batch. 1 month ₹1,300, 3 months ₹3,600. Free delivery in Kerala, ₹100 elsewhere in India.' },
+    seo: { title: 'Buy Naikurana Powder: ₹1,300 a Month, Free Kerala Delivery', keyword: 'buy naikurana', description: 'Lab-tested Naikurana powder from our own farm in Kannur. 1 month ₹1,300, 3 months ₹3,600. Free delivery in Kerala, ₹100 elsewhere in India. Order online today.' },
     blocks: [
       { type: 'proof_rail' },
       { type: 'family', heading: "Who it's for" },

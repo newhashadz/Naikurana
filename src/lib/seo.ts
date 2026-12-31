@@ -1,4 +1,5 @@
 // Structured data builders (schema.org JSON-LD). Health pages use plain WebPage/Article types: no medical claims markup.
+import { LANGS, langOf } from './langs';
 import { siteUrl } from './env';
 import { mdText } from './md';
 import type { Page, Article, Product, Variant } from './content';
@@ -71,7 +72,7 @@ export function productLd(product: Product, variants: Variant[], rating?: { avg:
 export const realReviewer = (r?: string | null) => !!r && !/auto|editorial|\bAI\b|team/i.test(r);
 export function articleLd(a: Article, url: string, image?: string) {
   return {
-    '@type': 'BlogPosting', '@id': url + '#article', headline: a.title, description: a.excerpt, url, mainEntityOfPage: url, inLanguage: a.lang === 'ml' ? 'ml-IN' : 'en-IN',
+    '@type': 'BlogPosting', '@id': url + '#article', headline: a.title, description: a.excerpt, url, mainEntityOfPage: url, inLanguage: LANGS[langOf(a.lang)].bcp,
     image: image ? [abs(image)] : [abs('/img/seeds-800.webp')], datePublished: a.published_at, dateModified: a.updated_at || a.published_at,
     author: { '@type': a.author && a.author !== 'Naikurana team' ? 'Person' : 'Organization', name: a.author || 'Naikurana team' },
     ...(realReviewer(a.reviewed_by) ? { reviewedBy: { '@type': 'Person', name: a.reviewed_by } } : {}),

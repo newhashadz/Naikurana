@@ -3,6 +3,7 @@ import { ARTICLES_2 } from './articles-2.js';
 import { ARTICLES_3 } from './articles-3.js';
 import { ARTICLES_4 } from './articles-4.js';
 import { ARTICLES_ML } from './articles-ml.js';
+import { ARTICLES_TA } from './articles-ta.js';
 export const ARTICLES = [
   {
     slug: 'mucuna-pruriens-velvet-bean', category: 'Science', title: 'Mucuna Pruriens (Velvet Bean): A Complete Guide',
@@ -63,7 +64,7 @@ Look for a named farm, de-haired seed, L-DOPA stated per serving, a lab report f
 The common English name is **velvet bean**, after the soft-looking hairs on the pod. Older books call it cowhage or cowitch. On a label you will often see the botanical name, *Mucuna pruriens*. Read the [complete guide to Mucuna pruriens](/learn/mucuna-pruriens-velvet-bean).
 
 ## What is Naikurana in Tamil?
-In Tamil the plant is **poonaikkali** (பூனைக்காலி), also written poonaikali or punaikkali. So Naikurana podi is the powder of poonaikkali seed.
+In Tamil the plant is **poonaikkali** (பூனைக்காலி), also written poonaikali or punaikkali. So Naikurana podi is the powder of poonaikkali seed. Read more in Tamil: [நாய்க்குரணா: பயன்கள், உபயோகம், விலை](/learn/naikurana-in-tamil).
 
 ## What is Naikurana in Hindi?
 In Hindi it is **kaunch** or **kevanch**, and the seed is **kaunch beej** (कौंच बीज). Ayurvedic shops may also label it kapikachu.
@@ -134,4 +135,5 @@ A morning cup of Naikurana gives natural plant protein and natural L-DOPA, and a
   ...ARTICLES_3,
   ...ARTICLES_4,
   ...ARTICLES_ML,
+  ...ARTICLES_TA,
 ];
